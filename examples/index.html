@@ -4,7 +4,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>What is BrowserGNN? The idea in pictures</title>
-  <meta name="description" content="BrowserGNN lets software learn from how things are connected, privately, inside the browser. See it work on a map of skills.">
+  <meta name="description" content="BrowserGNN runs and trains graph neural networks inside the browser. See one work on a map of skills, and see when a graph helps and when it does not.">
+  <link rel="icon" href="data:,">
   <style>
     :root {
       --bg: #10162b; --bg2: #16213e; --panel: rgba(255,255,255,0.05); --line: rgba(255,255,255,0.14);
@@ -75,12 +76,32 @@
     .legend b { color: var(--text); }
     #because { margin-top: 16px; font-size: 1.05rem; min-height: 4.2em; }
     #because .big { font-size: 1.25rem; font-weight: 700; }
-    .score { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+    .score { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 16px; }
+    .score b { display: block; margin-top: 6px; }
+    .score .how { color: var(--muted); font-size: 0.92rem; }
+    .verdict { font-size: 1.15rem; max-width: 46rem; margin: 18px 0 8px; }
+    .tested { max-width: 46rem; margin: 0 0 8px; }
+    .switch { display: inline-flex; flex-wrap: wrap; gap: 6px; margin: 0 0 6px; }
+    .switch button { padding: 4px 12px; font-size: 0.88rem; }
+    .switch button[aria-pressed="true"] { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
+    .when { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+    .when h3 { margin: 8px 0 4px; font-size: 1.05rem; }
+    .when p { margin: 6px 0 0; color: var(--muted); font-size: 0.94rem; }
+    .when .n { font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+    .when .n small { font-size: 0.95rem; font-weight: 600; color: var(--muted); }
+    .tag { display: inline-block; font-size: 0.78rem; border: 1px solid var(--line); border-radius: 999px; padding: 1px 10px; color: var(--muted); }
+    .gain { position: relative; height: 10px; border-radius: 6px; background: var(--node); margin-top: 10px; }
+    .gain i { position: absolute; top: 0; height: 100%; min-width: 4px; border-radius: 6px; background: var(--accent); }
+    .gain.none i { background: var(--muted); }
+    .real { margin-top: 16px; }
+    .real h3 { margin: 8px 0 4px; font-size: 1.05rem; }
+    .real p { margin: 6px 0 0; max-width: 52rem; }
     .score .n { font-size: 2.4rem; font-weight: 800; line-height: 1; }
     .score .with .n { color: var(--accent); }
     .bar { height: 10px; border-radius: 6px; background: var(--node); margin-top: 10px; overflow: hidden; }
     .bar i { display: block; height: 100%; background: var(--muted); width: 0; transition: width 0.8s ease; }
     .with .bar i { background: var(--accent); }
+    .fair .n { color: var(--text); }
     .small { color: var(--muted); font-size: 0.88rem; }
     .cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
     .cards h3 { margin: 10px 0 4px; font-size: 1.05rem; }
@@ -95,7 +116,7 @@
     .cta a { text-decoration: none; padding: 10px 18px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
     .cta a.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
     #status { color: var(--muted); font-size: 0.92rem; }
-    @media (max-width: 820px) { .step, .compare, .cards, .score { grid-template-columns: 1fr; } .uses { grid-template-columns: 1fr 1fr; } }
+    @media (max-width: 820px) { .step, .compare, .cards, .score, .when { grid-template-columns: 1fr; } .uses { grid-template-columns: 1fr 1fr; } }
     @media (prefers-reduced-motion: reduce) { .edge.pulse { animation: none; } .node circle.fill, .bar i { transition: none; } }
   </style>
 </head>
@@ -112,7 +133,7 @@
   </nav>
 
   <h1>Software that learns from <em>how things are connected</em>, without your data leaving the browser.</h1>
-  <p class="lede">Most data is connected: skills build on skills, people know people, atoms bond to atoms. BrowserGNN is a library that lets a web page learn from those connections, on the visitor's own computer.</p>
+  <p class="lede">Most data is connected: skills build on skills, people know people, atoms bond to atoms. BrowserGNN is a library that lets a web page run and train graph models on those connections, on the visitor's own computer. Further down, this page measures whether the connections help.</p>
 
   <h2>The idea in three pictures</h2>
   <p class="sub">The example is a short maths course. Each circle is a skill. An arrow means "you need this first".</p>
@@ -122,17 +143,17 @@
       <svg class="map" id="pic1" viewBox="0 0 720 370" role="img" aria-label="A map of twelve maths skills joined by prerequisite arrows."></svg>
     </div>
     <div class="panel step">
-      <div><h3><span class="num">2</span>Most software ignores the map</h3><p>A learner answers two questions. Ordinary software now knows two things, and nothing about the other ten skills.</p></div>
-      <svg class="map" id="pic2" viewBox="0 0 720 370" role="img" aria-label="The same map. Two skills have answers. Every other skill is blank."></svg>
+      <div><h3><span class="num">2</span>Two answers come in</h3><p>A learner gets one question right and one wrong. What do those two answers say about the other ten skills?</p></div>
+      <svg class="map" id="pic2" viewBox="0 0 720 370" role="img" aria-label="The same map. Two skills have answers. Every other skill shows a question mark."></svg>
     </div>
     <div class="panel step">
-      <div><h3><span class="num">3</span>BrowserGNN uses it</h3><p>The same two answers travel along the arrows. Now there is a sensible estimate for every skill.</p></div>
-      <svg class="map" id="pic3" viewBox="0 0 720 370" role="img" aria-label="The same map. The two answers have spread along the arrows, so every skill now has an estimate."></svg>
+      <div><h3><span class="num">3</span>A graph model passes them along the arrows</h3><p>Each answer travels along the arrows and changes the estimate for the skills it reaches. That is what a graph model does. It is one way to estimate the other skills, and this page checks it against simpler ways.</p></div>
+      <svg class="map" id="pic3" viewBox="0 0 720 370" role="img" aria-label="The same map. The two answers have spread along the arrows, and every skill shows the graph model's estimate."></svg>
     </div>
   </div>
 
   <h2>Try it</h2>
-  <p class="sub">Click a skill on the right-hand map to say the learner got it <b>right</b>, then <b>wrong</b>, then back to <b>not asked</b>. Watch what each side can work out. This is a real model, trained in your browser a moment ago.</p>
+  <p class="sub">Click a skill on the right-hand map to say the learner got it <b>right</b>, then <b>wrong</b>, then back to <b>not asked</b>. Watch how each side responds. Both sides are real models, fitted in your browser a moment ago on the same 300 practice learners.</p>
   <div class="panel">
     <div class="controls">
       <button id="p-maya" disabled>Example: Maya, strong on the basics</button>
@@ -142,12 +163,16 @@
     </div>
     <div class="compare">
       <div>
-        <h3>Without the map</h3>
-        <p class="cap">Each skill on its own. Unasked skills get the class average.</p>
-        <svg class="map" id="mapBase" viewBox="0 0 720 370" role="img" aria-label="Estimates without using connections."></svg>
+        <h3>Simple method, no map</h3>
+        <div class="switch" role="group" aria-label="Which simple method to show">
+          <button id="m-irt" aria-pressed="true">Overall level</button>
+          <button id="m-class" aria-pressed="false">Each skill on its own</button>
+        </div>
+        <p class="cap" id="capBase">How the learner did overall, plus how hard each skill is.</p>
+        <svg class="map" id="mapBase" viewBox="0 0 720 370" role="img" aria-label="Estimates from the simple method, which does not use the connections."></svg>
       </div>
       <div>
-        <h3>With BrowserGNN</h3>
+        <h3>Graph model, with the map</h3>
         <p class="cap">Answers spread along the arrows. Click a skill.</p>
         <svg class="map" id="mapGnn" viewBox="0 0 720 370" aria-label="Estimates using connections. Each skill is a button."></svg>
       </div>
@@ -162,23 +187,59 @@
     <div id="because" aria-live="polite"></div>
   </div>
 
-  <h2>Does it help?</h2>
-  <p class="sub">We hid some skills from 200 practice learners and asked each method to guess them. Your browser just ran this test.</p>
+  <h2>Does the map help here?</h2>
+  <p class="sub">We hid some skills from 200 practice learners and asked three methods to guess them. Your browser just ran this test.</p>
   <div class="score">
-    <div class="panel"><div class="n" id="sBase">–</div><div>right out of 100, without the map</div><div class="bar"><i id="bBase"></i></div></div>
-    <div class="panel with"><div class="n" id="sGnn">–</div><div>right out of 100, with BrowserGNN</div><div class="bar"><i id="bGnn"></i></div></div>
+    <div class="panel"><div class="n" id="sBase">–</div><div>right out of 100</div><div class="bar"><i id="bBase"></i></div><b>Each skill on its own</b><div class="how">The class average for each skill. Nothing about this learner.</div></div>
+    <div class="panel fair"><div class="n" id="sIrt">–</div><div>right out of 100</div><div class="bar"><i id="bIrt"></i></div><b>Overall level, no map</b><div class="how">A simple method that uses how the learner did overall and how hard each skill is.</div></div>
+    <div class="panel with"><div class="n" id="sGnn">–</div><div>right out of 100</div><div class="bar"><i id="bGnn"></i></div><b>Graph model, with the map</b><div class="how">A graph network from BrowserGNN that passes answers along the arrows.</div></div>
   </div>
+  <p class="verdict" id="verdict" aria-live="polite">Running the test…</p>
   <p class="small" id="scoreNote">The learners here are simulated, not real people. An estimate is a guide for what to practise next. It is not a grade.</p>
+  <p class="tested"><b>We tested this properly.</b> In an experiment whose pass marks were written down before any run, no graph model using prerequisite links estimated unanswered skills better than the simple overall-level method by more than about one point, on simulated learners or on real answers from the Junyi Academy data set. An independent reviewer reran it and got the same numbers. <a href="https://github.com/fenago/BrowserGNN/tree/main/experiments/links-matter">The experiment, its results and its deviations</a> and <a href="https://github.com/fenago/BrowserGNN/blob/main/experiments/links-matter/VAL_REVIEW.md">the independent review</a> are in the repository.</p>
+
+  <h2>When does a graph help?</h2>
+  <p class="sub">A graph model earns its place when the links carry information that a simple model cannot see. These are the gains we measured, in points out of 100, for unanswered skills after 20 answers.</p>
+  <div class="when">
+    <div class="panel">
+      <span class="tag">Simulated</span>
+      <h3>One overall factor explains most of the data</h3>
+      <div class="n">about 0 <small>points</small></div>
+      <div class="gain none" role="img" aria-label="Bar: about 0 of 32 points."><i style="left:0;width:2.5%"></i></div>
+      <p>Strong learners are strong everywhere. Best graph model against the best method without links: between 0.4 points worse and 0.8 points better. This was the test with pass marks set in advance.</p>
+    </div>
+    <div class="panel">
+      <span class="tag">Simulated</span>
+      <h3>Strands that are nearly independent</h3>
+      <div class="n">about +5 <small>points</small></div>
+      <div class="gain" role="img" aria-label="Bar: about 5 of 32 points."><i style="left:0;width:16.5%"></i></div>
+      <p>Being good at one strand says little about another. Best graph model against the best method without links: +4.8 to +5.8. A model without links that learns from the class which skills go together closes part of that gap: the graph model leads it by 2.5 to 3.9. An exploratory run made after the main test, with no pass marks set in advance.</p>
+    </div>
+    <div class="panel">
+      <span class="tag">Simulated</span>
+      <h3>A skill that strictly depends on another</h3>
+      <div class="n">+14 to +32 <small>points</small></div>
+      <div class="gain" role="img" aria-label="Bar: from 14 to 32 of 32 points."><i style="left:0;width:100%"></i></div>
+      <p>A skill is mastered if and only if its prerequisite is. The same model with the links against without them: +14 on 200 skills, +32 on 50. An extreme case, built to check that the method can detect links at all.</p>
+    </div>
+  </div>
+  <div class="panel real">
+    <span class="tag">Real data</span>
+    <h3>Junyi Academy maths practice: no gain</h3>
+    <p>6,900 learners, 200 exercises and 191 prerequisite links drawn by experts. Best graph model against the simple overall-level method: 0.1 points worse, with a 95% interval from 0.6 worse to 0.5 better. It behaves like the first card.</p>
+    <p class="small">Data: Junyi Academy Math Practicing Log. Chang, Hsu and Chen, "Modeling Exercise Relationships in E-Learning: A Unified Approach", Educational Data Mining 2015. Used for evaluation only, under the data set's non-commercial terms. None of its data is in this page or in the repository.</p>
+  </div>
+  <p class="sub" style="margin-top:16px">So measure it on your own data. Run your model three ways: with the real links, with no links, and with the same number of links rewired at random. Compare all three with a simple model that uses no graph. If the real links do not win, the graph is not adding information. <a href="https://github.com/fenago/BrowserGNN/tree/main/experiments/links-matter">The experiment folder</a> has the code for each of these.</p>
 
   <h2>Why inside the browser?</h2>
   <div class="cards">
     <div class="panel">
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="10" y="21" width="28" height="19" rx="3"/><path d="M16 21v-6a8 8 0 0 1 16 0v6"/></svg>
-      <h3>Private</h3><p>The data never leaves the visitor's computer. Nothing is uploaded, so there is nothing to leak.</p>
+      <h3>Private</h3><p>Training and estimates run on the visitor's computer. The library sends nothing anywhere, so the data does not have to be uploaded.</p>
     </div>
     <div class="panel">
       <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M6 18a26 26 0 0 1 36 0M13 26a16 16 0 0 1 22 0M20 33a6 6 0 0 1 8 0"/><path d="M8 8l32 34"/></svg>
-      <h3>Works offline</h3><p>Once the page has loaded, it keeps working with no internet.</p>
+      <h3>Works offline</h3><p>The models on this page need no internet once the page has loaded.</p>
     </div>
     <div class="panel">
       <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="8" y="10" width="32" height="10" rx="2"/><rect x="8" y="26" width="32" height="10" rx="2"/><path d="M6 6l36 36"/></svg>
@@ -187,9 +248,9 @@
   </div>
 
   <h2>It is not only for learning</h2>
-  <p class="sub">Anything that can be drawn as dots and lines can use the same idea.</p>
+  <p class="sub">Anything that can be drawn as dots and lines can be given to a graph model. Whether the lines help is something to measure each time, as above.</p>
   <div class="panel uses">
-    <div><svg viewBox="0 0 150 90" aria-hidden="true"><g stroke="var(--edge)" stroke-width="2"><path d="M30 45L75 20M30 45L75 70M75 20L120 45M75 70L120 45M75 20L75 70"/></g><g fill="var(--accent)"><circle cx="30" cy="45" r="9"/><circle cx="75" cy="20" r="9"/><circle cx="75" cy="70" r="9"/><circle cx="120" cy="45" r="9"/></g></svg><b>Learning</b><span>What does this learner know?</span></div>
+    <div><svg viewBox="0 0 150 90" aria-hidden="true"><g stroke="var(--edge)" stroke-width="2"><path d="M30 45L75 20M30 45L75 70M75 20L120 45M75 70L120 45M75 20L75 70"/></g><g fill="var(--accent)"><circle cx="30" cy="45" r="9"/><circle cx="75" cy="20" r="9"/><circle cx="75" cy="70" r="9"/><circle cx="120" cy="45" r="9"/></g></svg><b>Learning</b><span>How do the skills in a course connect?</span></div>
     <div><svg viewBox="0 0 150 90" aria-hidden="true"><g stroke="var(--edge)" stroke-width="2"><path d="M25 25L60 50M25 70L60 50M60 50L100 30M100 30L130 60M60 50L95 75"/></g><g fill="var(--accent)"><circle cx="25" cy="25" r="8"/><circle cx="25" cy="70" r="8"/><circle cx="60" cy="50" r="8"/><circle cx="100" cy="30" r="8"/><circle cx="130" cy="60" r="8"/><circle cx="95" cy="75" r="8" fill="var(--bad)"/></g></svg><b>Payments</b><span>Which account looks out of place?</span></div>
     <div><svg viewBox="0 0 150 90" aria-hidden="true"><g stroke="var(--edge)" stroke-width="3"><path d="M35 30L60 60M60 60L90 60M90 60L115 30M90 60L105 82M35 30L20 55"/></g><g fill="var(--accent)"><circle cx="35" cy="30" r="10"/><circle cx="60" cy="60" r="10"/><circle cx="90" cy="60" r="10"/><circle cx="115" cy="30" r="7"/><circle cx="105" cy="82" r="7"/><circle cx="20" cy="55" r="7"/></g></svg><b>Molecules</b><span>What will this compound do?</span></div>
     <div><svg viewBox="0 0 150 90" aria-hidden="true"><g stroke="var(--edge)" stroke-width="2"><path d="M30 20L110 20M30 20L110 45M30 45L110 45M30 70L110 45M30 70L110 70"/></g><g fill="var(--accent)"><circle cx="30" cy="20" r="8"/><circle cx="30" cy="45" r="8"/><circle cx="30" cy="70" r="8"/></g><g fill="var(--warm)"><rect x="102" y="12" width="16" height="16" rx="3"/><rect x="102" y="37" width="16" height="16" rx="3"/><rect x="102" y="62" width="16" height="16" rx="3"/></g></svg><b>Recommendations</b><span>What might this person want next?</span></div>
@@ -267,6 +328,43 @@
   }
   const baseline = state => state.map((s, k) => (s === 1 ? 1 : s === 2 ? 0 : classRate[k]));
 
+  // ---- The fair simple method: an item-response model (one-parameter logistic, "Rasch") ----
+  // chance(right) = sigmoid(level of the learner - difficulty of the skill). No links are used.
+  // Fitted on the same 300 practice learners by joint maximum a posteriori with full-batch Adam
+  // (level ~ N(0, 1), difficulty ~ N(0, 3^2)); the same method as experiments/links-matter/baselines.ts.
+  const sig = z => 1 / (1 + Math.exp(-z));
+  function fitItemResponse(learners, iters = 300) {
+    const J = learners.length, P = J + S, total = J * S;
+    const w = new Float64Array(P), m1 = new Float64Array(P), v1 = new Float64Array(P), grad = new Float64Array(P);
+    for (let it = 1; it <= iters; it++) {
+      grad.fill(0);
+      for (let j = 0; j < J; j++) for (let k = 0; k < S; k++) {
+        const q = Math.min(1 - 1e-6, Math.max(1e-6, sig(w[j] - w[J + k])));
+        const dz = (learners[j].m[k] - q) / total;
+        grad[j] += dz; grad[J + k] -= dz;
+      }
+      for (let j = 0; j < J; j++) grad[j] -= w[j] / total;
+      for (let k = 0; k < S; k++) grad[J + k] -= w[J + k] / 9 / total;
+      for (let i = 0; i < P; i++) {
+        const g = -grad[i];
+        m1[i] = 0.9 * m1[i] + 0.1 * g; v1[i] = 0.999 * v1[i] + 0.001 * g * g;
+        w[i] -= 0.05 * (m1[i] / (1 - 0.9 ** it)) / (Math.sqrt(v1[i] / (1 - 0.999 ** it)) + 1e-8);
+      }
+    }
+    return Array.from(w.slice(J));
+  }
+  const tIrt0 = performance.now();
+  const difficulty = fitItemResponse(train);
+  const irtMs = performance.now() - tIrt0;
+  const LEVELS = Array.from({ length: 81 }, (_, i) => -4 + i * 0.1);
+  // The learner's level is not known; average over every level, weighted by how well it fits their answers.
+  function itemResponse(state) {
+    const logp = LEVELS.map(th => -0.5 * th * th);
+    state.forEach((s, k) => { if (s) LEVELS.forEach((th, i) => { const q = Math.min(1 - 1e-6, Math.max(1e-6, sig(th - difficulty[k]))); logp[i] += Math.log(s === 1 ? q : 1 - q); }); });
+    const mx = Math.max(...logp), post = logp.map(v => Math.exp(v - mx)), z = post.reduce((a, b) => a + b, 0);
+    return state.map((s, k) => (s === 1 ? 1 : s === 2 ? 0 : LEVELS.reduce((a, th, i) => a + post[i] / z * sig(th - difficulty[k]), 0)));
+  }
+
   // ---- Drawing ----
   const NS = 'http://www.w3.org/2000/svg';
   const el = (tag, attrs, parent) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; };
@@ -342,7 +440,7 @@
   function explain() {
     const est = estimate(state);
     const asked = state.map((s, k) => (s ? k : -1)).filter(k => k >= 0);
-    if (!asked.length) { because.innerHTML = 'No answers yet. Both sides can only show what is typical for the class. Click a skill to add an answer.'; return; }
+    if (!asked.length) { because.innerHTML = 'No answers yet. Every method can only show what is typical for the class. Click a skill to add an answer.'; return; }
     let k = selected;
     if (k == null || state[k]) {
       // pick the unasked skill that differs most from the class average
@@ -357,13 +455,23 @@
       const e2 = estimate(s2)[k];
       if (Math.abs(est[k] - e2) > Math.abs(topDiff)) { topDiff = est[k] - e2; top = j; without = e2; }
     }
-    const head = `<span class="big">${NAMES[k]}: ${pct(est[k])} out of 100</span> with BrowserGNN, against ${pct(classRate[k])} without the map.`;
+    const head = `<span class="big">${NAMES[k]}: ${pct(est[k])} out of 100</span> from the graph model. The simple method that uses the learner's overall level says ${pct(itemResponse(state)[k])}. The class average is ${pct(classRate[k])}.`;
     if (top < 0 || Math.abs(topDiff) < 0.005) { because.innerHTML = `${head}<br>No single answer moves this estimate much.`; return; }
     const verb = state[top] === 1 ? 'right' : 'wrong';
-    because.innerHTML = `${head}<br>Biggest reason: the learner got <b>${NAMES[top]}</b> ${verb}. Take that one answer away and the estimate would be ${pct(without)}.`;
+    because.innerHTML = `${head}<br>Biggest reason for the graph model's estimate: the learner got <b>${NAMES[top]}</b> ${verb}. Take that one answer away and the estimate would be ${pct(without)}.`;
   }
+  let leftMode = 'irt';
+  const left = st => (leftMode === 'irt' ? itemResponse(st) : baseline(st));
+  const bIrtMode = document.getElementById('m-irt'), bClassMode = document.getElementById('m-class'), capBase = document.getElementById('capBase');
+  function setLeft(mode) {
+    leftMode = mode;
+    bIrtMode.setAttribute('aria-pressed', String(mode === 'irt')); bClassMode.setAttribute('aria-pressed', String(mode === 'class'));
+    capBase.textContent = mode === 'irt' ? 'How the learner did overall, plus how hard each skill is.' : 'The class average for each skill. Nothing about this learner.';
+    paint(mapBase, state, left(state));
+  }
+  bIrtMode.onclick = () => setLeft('irt'); bClassMode.onclick = () => setLeft('class');
   function refresh(changed) {
-    paint(mapBase, state, baseline(state));
+    paint(mapBase, state, left(state));
     paint(mapGnn, state, estimate(state), { selected });
     if (changed != null) ripple(mapGnn, changed);
     explain();
@@ -373,7 +481,7 @@
   bMaya.onclick = preset([1, 1, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0]);
   bSam.onclick = preset([1, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
   bClear.onclick = preset(new Array(S).fill(0));
-  paint(mapBase, state, baseline(state));
+  paint(mapBase, state, left(state));
   mapGnn.nodes.forEach(n => { n.val.textContent = '…'; });
 
   // ---- Train in the browser, a few passes at a time so the page stays responsive ----
@@ -397,27 +505,36 @@
   }
   function done() {
     const ms = Math.round(performance.now() - t0);
-    let gOk = 0, bOk = 0, total = 0;
+    let gOk = 0, bOk = 0, iOk = 0, total = 0;
     for (const st of test) {
       const out = model.forward(graphFor(st.x)).x.data;
+      // the simple method sees exactly what the graph model sees: the asked skills and their answers
+      const irt = itemResponse(st.observed.map((o, k) => (o ? (st.m[k] ? 1 : 2) : 0)));
       st.observed.forEach((o, k) => {
         if (o) return; total++;
         if ((out[k * 2 + 1] > out[k * 2] ? 1 : 0) === st.m[k]) gOk++;
+        if ((irt[k] > 0.5 ? 1 : 0) === st.m[k]) iOk++;
         if ((classRate[k] > 0.5 ? 1 : 0) === st.m[k]) bOk++;
       });
     }
-    const g = gOk / total * 100, b = bOk / total * 100;
-    document.getElementById('sGnn').textContent = g.toFixed(0);
-    document.getElementById('sBase').textContent = b.toFixed(0);
-    document.getElementById('bGnn').style.width = g + '%';
-    document.getElementById('bBase').style.width = b + '%';
+    const g = gOk / total * 100, b = bOk / total * 100, ir = iOk / total * 100;
+    for (const [id, v] of [['Gnn', g], ['Base', b], ['Irt', ir]]) {
+      document.getElementById('s' + id).textContent = v.toFixed(0);
+      document.getElementById('b' + id).style.width = v + '%';
+    }
+    // The sentence is chosen from the measured numbers, not written in advance.
+    const gap = g - ir, n = v => v.toFixed(0);
+    document.getElementById('verdict').textContent =
+      gap <= 1 && ir - b >= 5
+        ? `On this small course, knowing how the learner did overall is what helps: it takes the score from ${n(b)} to ${n(ir)}. The map adds ${gap > 0 ? 'little' : 'nothing'} beyond that: the graph model scores ${n(g)}.`
+        : `On this run the graph model scored ${n(g)}, the simple overall-level method ${n(ir)} and each skill on its own ${n(b)}.`;
     document.getElementById('scoreNote').textContent =
-      `${total.toLocaleString()} hidden skills across 200 practice learners: ${gOk.toLocaleString()} guessed correctly with BrowserGNN, ${bOk.toLocaleString()} without the map. ` +
-      'The learners are simulated, not real people. An estimate is a guide for what to practise next. It is not a grade.';
-    status.textContent = `Model trained in your browser in ${ms.toLocaleString()} ms on 300 practice learners. Nothing was sent anywhere.`;
+      `${total.toLocaleString()} hidden skills across 200 practice learners. Guessed correctly: ${bOk.toLocaleString()} by each skill on its own, ${iOk.toLocaleString()} by the simple overall-level method (an item-response model), ${gOk.toLocaleString()} by the graph model. ` +
+      'All three were fitted on the same 300 practice learners and saw the same answers. The learners are simulated, not real people. An estimate is a guide for what to practise next. It is not a grade.';
+    status.textContent = `Graph model trained in your browser in ${ms.toLocaleString()} ms and the simple method in ${Math.round(irtMs).toLocaleString()} ms, on 300 practice learners. Nothing was sent anywhere.`;
     ready = true; [bMaya, bSam, bClear].forEach(x => { x.disabled = false; });
     paint(pic3, STORY, estimate(STORY));
-    window.__browsergnnExplainer = { ms, total, gOk, bOk };
+    window.__browsergnnExplainer = { ms, irtMs, total, gOk, iOk, bOk };
     bSam.click();
   }
   setTimeout(step, 50);
