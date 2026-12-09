@@ -241,8 +241,8 @@ Then open http://localhost:3333 in your browser.
 
 Three pages are served:
 
-- **`what-is-browsergnn.html`**: a plain-language page that shows the idea in pictures, on a small skill map with an example learner. Start here if you are not a developer. It is linked from the banner at the top of the home page.
-- **`index.html`**: the technical demos.
+- **`index.html`** (the front page): a plain-language page that shows the idea in pictures, on a small skill map with an example learner. Start here if you are not a developer.
+- **`demos.html`**: the technical demos.
 - **`features-explorer.html`**: one small demo per layer, graph type, generator, dataset and tool.
 
 ### Understanding the Demo

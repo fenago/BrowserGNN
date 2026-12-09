@@ -10,8 +10,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         main: resolve(__dirname, 'examples/index.html'),
+        demos: resolve(__dirname, 'examples/demos.html'),
         dashboard: resolve(__dirname, 'examples/training-dashboard.html'),
-        explainer: resolve(__dirname, 'examples/what-is-browsergnn.html'),
         explorer: resolve(__dirname, 'examples/features-explorer.html'),
       },
     },

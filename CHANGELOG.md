@@ -52,8 +52,8 @@ independent float64 reference.
   documented as unsuitable for measuring accuracy.
 - The README has a status table: which layers run, which train, and which are tested by
   value. Wording is "one of the first", not "the first".
-- A plain-language page, `examples/what-is-browsergnn.html`, shows what the library does
-  in pictures. It is linked from the top of the demo.
+- A plain-language page that shows what the library does in pictures is now the front
+  page of the demo site (`examples/index.html`); the technical demos are at `demos.html`.
 
 ### Added (experimental, not tested)
 
