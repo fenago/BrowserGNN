@@ -7,7 +7,7 @@
  *  - layers with no backward pass fail loudly instead of silently not learning
  */
 import { describe, it, expect } from 'vitest';
-import { GraphData, GCNConv, SAGEConv, GINConv, ReLU, Sigmoid, Adam, SGD, Trainer, GNNModel, Tensor } from '../src';
+import { GraphData, GCNConv, GINConv, ReLU, Sigmoid, Adam, SGD, Trainer, GNNModel, Tensor } from '../src';
 import { lcg, seedParameters } from './value-helpers';
 import { karateGraph, KARATE_LABELS, KARATE_N } from './fixtures/karate';
 
@@ -343,7 +343,6 @@ describe('Layers without a backward pass fail loudly in training', () => {
   const labels = [0, 1, 0];
   const mask = [true, true, true];
   const untrainable = {
-    SAGEConv: () => new SAGEConv({ inChannels: 2, outChannels: 2 }),
     GINConv: () => new GINConv({ inChannels: 2, outChannels: 2 }),
   };
 

@@ -18,6 +18,7 @@ import { GraphData } from '../core/graph';
 import { MessagePassing } from '../core/sparse';
 import { GPUSparse, GPUTensor, isGPUAvailable } from '../core/gpu-sparse';
 import { Module } from '../nn/module';
+import { Variable } from '../autograd/variable';
 
 export type SAGEAggregator = 'mean' | 'max' | 'sum' | 'pool';
 
@@ -48,6 +49,22 @@ export class SAGEConv extends Module {
   readonly rootWeight: boolean;
   readonly useBias: boolean;
   readonly projectNeighbors: boolean;
+
+  // What the last forward pass computed, kept for backward()
+  private _backwardCache: {
+    x: Tensor;
+    src: Uint32Array;
+    dst: Uint32Array;
+    /** aggregated neighbour features, [numNodes, inChannels] */
+    aggregated: Tensor;
+    /** pool aggregator only: ReLU(x_src @ pool_weight + pool_bias) per edge */
+    projected: Tensor | null;
+    /** layer output before L2 normalization (null when normalize = false) */
+    preNorm: Float32Array | null;
+    /** layer output as returned */
+    output: Tensor;
+    numNodes: number;
+  } | null = null;
 
   constructor(config: SAGEConvConfig) {
     super();
@@ -125,6 +142,7 @@ export class SAGEConv extends Module {
 
     // Step 2: Apply aggregator-specific transformation
     let aggregatedFeatures: Tensor;
+    let pooled: Tensor | null = null;
 
     switch (this.aggregator) {
       case 'mean':
@@ -157,6 +175,7 @@ export class SAGEConv extends Module {
           }
         }
         const projectedTensor = new Tensor(projected, srcFeatures.shape);
+        pooled = projectedTensor;
 
         // Max pooling
         aggregatedFeatures = MessagePassing.scatterMax(projectedTensor, dstNodes, numNodes);
@@ -196,7 +215,9 @@ export class SAGEConv extends Module {
     }
 
     // Step 6: L2 normalize output (optional)
+    let preNorm: Float32Array | null = null;
     if (this.normalize) {
+      preNorm = Float32Array.from(output.data);
       for (let i = 0; i < numNodes; i++) {
         let norm = 0;
         for (let f = 0; f < this.outChannels; f++) {
@@ -212,6 +233,10 @@ export class SAGEConv extends Module {
         }
       }
     }
+
+    this._backwardCache = {
+      x, src: srcNodes, dst: dstNodes, aggregated: aggregatedFeatures, projected: pooled, preNorm, output, numNodes,
+    };
 
     return input.withFeatures(output);
   }
@@ -240,6 +265,7 @@ export class SAGEConv extends Module {
 
     // Step 2: Apply aggregator
     let aggregatedFeatures: Tensor;
+    let pooled: Tensor | null = null;
 
     switch (this.aggregator) {
       case 'mean':
@@ -270,6 +296,7 @@ export class SAGEConv extends Module {
           }
         }
         const projectedTensor = new Tensor(projected, srcFeatures.shape);
+        pooled = projectedTensor;
         aggregatedFeatures = await GPUSparse.scatterMax(projectedTensor, dstNodes, numNodes);
         break;
       }
@@ -305,7 +332,9 @@ export class SAGEConv extends Module {
     }
 
     // Step 6: L2 normalize (CPU - typically fast)
+    let preNorm: Float32Array | null = null;
     if (this.normalize) {
+      preNorm = Float32Array.from(output.data);
       for (let i = 0; i < numNodes; i++) {
         let norm = 0;
         for (let f = 0; f < this.outChannels; f++) {
@@ -322,7 +351,186 @@ export class SAGEConv extends Module {
       }
     }
 
+    this._backwardCache = {
+      x, src: srcNodes, dst: dstNodes, aggregated: aggregatedFeatures, projected: pooled, preNorm, output, numNodes,
+    };
+
     return input.withFeatures(output);
+  }
+
+  /**
+   * Trainable parameters as autograd Variables, in the order
+   * [lin_neighbor, lin_self, bias, pool_weight, pool_bias] (those the configuration has).
+   * The same Variable objects are returned on every call and share memory with the
+   * layer's parameters.
+   */
+  getTrainableVariables(): Variable[] {
+    return this._ownTrainableVariables();
+  }
+
+  /**
+   * Backward pass for the most recent forward() call.
+   *
+   * The layer computes z = AGG(x) W_neighbor (+ x W_self) (+ b), then optionally
+   * out = z / |z| per row. Given dOut = dLoss/dOut this adds every parameter's gradient
+   * to its Variable and returns dLoss/dX. All four aggregators are supported:
+   *   - sum:  each edge passes its target's gradient back to its source
+   *   - mean: the same, divided by the target's number of incoming edges
+   *   - max:  per target and feature, the gradient goes to the first edge that attains
+   *           the maximum (the edge forward() took the value from); a node with no
+   *           incoming edge outputs 0 and passes nothing back
+   *   - pool: as max, then through the ReLU and the pool projection, which also gives
+   *           the gradients of pool_weight and pool_bias
+   * L2 normalization: dz = (dOut - out (out . dOut)) / |z|. A row with |z| = 0 is
+   * returned unnormalized by forward() and gets zero gradient here.
+   * Sums are accumulated in double precision.
+   *
+   * @param gradOutput dLoss/dOut, shape [numNodes, outChannels]
+   * @returns dLoss/dX, shape [numNodes, inChannels]
+   */
+  backward(gradOutput: Tensor): Tensor {
+    const cache = this._backwardCache;
+    if (!cache) {
+      throw new Error('SAGEConv.backward: call forward() before backward()');
+    }
+    const { x, src, dst, aggregated, projected, preNorm, output, numNodes } = cache;
+    const inC = this.inChannels;
+    const outC = this.outChannels;
+    if (gradOutput.shape[0] !== numNodes || gradOutput.shape[1] !== outC) {
+      throw new Error(
+        `SAGEConv.backward: expected gradient of shape [${numNodes}, ${outC}], got [${gradOutput.shape.join(', ')}]`
+      );
+    }
+    const numEdges = src.length;
+
+    // Through the L2 normalization (if any): dZ = dLoss/dz
+    const dZ = new Float64Array(numNodes * outC);
+    if (preNorm) {
+      for (let n = 0; n < numNodes; n++) {
+        let sq = 0;
+        let dot = 0;
+        for (let o = 0; o < outC; o++) {
+          const z = preNorm[n * outC + o]!;
+          sq += z * z;
+          dot += output.data[n * outC + o]! * gradOutput.data[n * outC + o]!;
+        }
+        const norm = Math.sqrt(sq);
+        if (norm === 0) continue;
+        for (let o = 0; o < outC; o++) {
+          dZ[n * outC + o] = (gradOutput.data[n * outC + o]! - output.data[n * outC + o]! * dot) / norm;
+        }
+      }
+    } else {
+      for (let i = 0; i < dZ.length; i++) dZ[i] = gradOutput.data[i]!;
+    }
+
+    const linNeighbor = this._parameters.get('lin_neighbor')!.tensor.data;
+    const linSelf = this.rootWeight ? this._parameters.get('lin_self')!.tensor.data : null;
+
+    // z = agg W_n (+ x W_s) (+ b)
+    const dLinNeighbor = new Float64Array(inC * outC);
+    const dLinSelf = new Float64Array(inC * outC);
+    const dAgg = new Float64Array(numNodes * inC);
+    const dX = new Float64Array(numNodes * inC);
+    for (let n = 0; n < numNodes; n++) {
+      for (let i = 0; i < inC; i++) {
+        const av = aggregated.data[n * inC + i]!;
+        const xv = x.data[n * inC + i]!;
+        let accAgg = 0;
+        let accSelf = 0;
+        for (let o = 0; o < outC; o++) {
+          const g = dZ[n * outC + o]!;
+          dLinNeighbor[i * outC + o]! += av * g;
+          accAgg += g * linNeighbor[i * outC + o]!;
+          if (linSelf) {
+            dLinSelf[i * outC + o]! += xv * g;
+            accSelf += g * linSelf[i * outC + o]!;
+          }
+        }
+        dAgg[n * inC + i] = accAgg;
+        dX[n * inC + i] = accSelf;
+      }
+    }
+
+    // Through the aggregator
+    let dPoolWeight: Float64Array | null = null;
+    let dPoolBias: Float64Array | null = null;
+
+    if (this.aggregator === 'sum' || this.aggregator === 'mean') {
+      let inv: Float64Array | null = null;
+      if (this.aggregator === 'mean') {
+        const counts = new Float64Array(numNodes);
+        for (let e = 0; e < numEdges; e++) counts[dst[e]!]!++;
+        inv = counts.map(c => (c > 0 ? 1 / c : 0));
+      }
+      for (let e = 0; e < numEdges; e++) {
+        const s = src[e]!;
+        const t = dst[e]!;
+        const w = inv ? inv[t]! : 1;
+        for (let i = 0; i < inC; i++) dX[s * inC + i]! += w * dAgg[t * inC + i]!;
+      }
+    } else {
+      // max and pool: find, per (target, feature), the first edge that attains the maximum.
+      const values = this.aggregator === 'pool' ? projected!.data : null;
+      const valueAt = (e: number, i: number): number =>
+        values ? values[e * inC + i]! : x.data[src[e]! * inC + i]!;
+      const winner = new Int32Array(numNodes * inC).fill(-1);
+      for (let e = 0; e < numEdges; e++) {
+        const t = dst[e]!;
+        for (let i = 0; i < inC; i++) {
+          const w = winner[t * inC + i]!;
+          if (w < 0 || valueAt(e, i) > valueAt(w, i)) winner[t * inC + i] = e;
+        }
+      }
+
+      if (this.aggregator === 'max') {
+        for (let t = 0; t < numNodes; t++) {
+          for (let i = 0; i < inC; i++) {
+            const e = winner[t * inC + i]!;
+            if (e >= 0) dX[src[e]! * inC + i]! += dAgg[t * inC + i]!;
+          }
+        }
+      } else {
+        const poolWeight = this._parameters.get('pool_weight')!.tensor.data;
+        dPoolWeight = new Float64Array(inC * inC);
+        dPoolBias = new Float64Array(inC);
+        for (let t = 0; t < numNodes; t++) {
+          for (let j = 0; j < inC; j++) {
+            const e = winner[t * inC + j]!;
+            if (e < 0) continue;
+            // ReLU: nothing passes where the projection was clipped to zero
+            if (!(values![e * inC + j]! > 0)) continue;
+            const g = dAgg[t * inC + j]!;
+            const s = src[e]!;
+            dPoolBias[j]! += g;
+            for (let k = 0; k < inC; k++) {
+              dPoolWeight[k * inC + j]! += x.data[s * inC + k]! * g;
+              dX[s * inC + k]! += g * poolWeight[k * inC + j]!;
+            }
+          }
+        }
+      }
+    }
+
+    for (const variable of this.getTrainableVariables()) {
+      if (variable.name === 'lin_neighbor') {
+        variable.accumulateGrad(new Tensor(Float32Array.from(dLinNeighbor), [inC, outC]));
+      } else if (variable.name === 'lin_self') {
+        variable.accumulateGrad(new Tensor(Float32Array.from(dLinSelf), [inC, outC]));
+      } else if (variable.name === 'bias') {
+        const db = new Float64Array(outC);
+        for (let n = 0; n < numNodes; n++) {
+          for (let o = 0; o < outC; o++) db[o]! += dZ[n * outC + o]!;
+        }
+        variable.accumulateGrad(new Tensor(Float32Array.from(db), [outC]));
+      } else if (variable.name === 'pool_weight' && dPoolWeight) {
+        variable.accumulateGrad(new Tensor(Float32Array.from(dPoolWeight), [inC, inC]));
+      } else if (variable.name === 'pool_bias' && dPoolBias) {
+        variable.accumulateGrad(new Tensor(Float32Array.from(dPoolBias), [inC]));
+      }
+    }
+
+    return new Tensor(Float32Array.from(dX), [numNodes, inC]);
   }
 
   /**
