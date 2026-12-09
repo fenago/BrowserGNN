@@ -1,0 +1,160 @@
+{
+  "note": "Frozen before any test-seed run. settings: tuned on development seeds 1 to 20 (see dev-log.md). best: chosen per simulator and size on development seeds 1 to 20.",
+  "devRunSettingsHash": "066d2b347e70be0b",
+  "settings": {
+    "bayesPrior": 0.25,
+    "classPrior": 0.25,
+    "irt": {
+      "variant": "2pl-asym",
+      "iters": 300,
+      "prior": 1
+    },
+    "smooth": {
+      "prior": 1,
+      "weight": 0.5,
+      "hops": 2
+    },
+    "nets": {
+      "gcn": {
+        "hidden": 16,
+        "layers": 2,
+        "heads": 4
+      },
+      "gat": {
+        "hidden": 16,
+        "layers": 2,
+        "heads": 4
+      },
+      "sage": {
+        "hidden": 16,
+        "layers": 2,
+        "heads": 4
+      },
+      "gin": {
+        "hidden": 16,
+        "layers": 2,
+        "heads": 4
+      },
+      "dirsage": {
+        "hidden": 16,
+        "layers": 2,
+        "heads": 4
+      },
+      "dirgat": {
+        "hidden": 16,
+        "layers": 2,
+        "heads": 4
+      }
+    },
+    "train": {
+      "preLearners": 200,
+      "preEpochs": 30,
+      "preLr": 0.01,
+      "ftEpochs": 30,
+      "ftLr": 0.003
+    },
+    "learners": 30,
+    "placement": {
+      "learners": 10,
+      "capFactor": 2,
+      "unaskedFirst": {
+        "bayes": true,
+        "class": true,
+        "irt": true,
+        "smooth": true
+      }
+    }
+  },
+  "best": {
+    "S1-12": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "irt"
+    },
+    "S1-50": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "dirsage-real",
+      "placeNoLinks": "irt"
+    },
+    "S1-200": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "dirsage-real",
+      "placeNoLinks": "irt"
+    },
+    "S2-12": {
+      "graph": "dirsage-real",
+      "noLinks": "gin-none",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "irt"
+    },
+    "S2-50": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "irt"
+    },
+    "S2-200": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "dirsage-real",
+      "placeNoLinks": "irt"
+    },
+    "S3-12": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "dirsage-none"
+    },
+    "S3-50": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "dirgat-none"
+    },
+    "S3-200": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "dirsage-real",
+      "placeNoLinks": "gin-none"
+    },
+    "S4-12": {
+      "graph": "sage-real",
+      "noLinks": "gcn-none",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "gcn-none"
+    },
+    "S4-50": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "gcn-none"
+    },
+    "S4-200": {
+      "graph": "dirsage-real",
+      "noLinks": "sage-none",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "sage-none"
+    },
+    "S5-12": {
+      "graph": "sage-real",
+      "noLinks": "gcn-none",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "irt"
+    },
+    "S5-50": {
+      "graph": "dirsage-real",
+      "noLinks": "irt",
+      "placeGraph": "sage-real",
+      "placeNoLinks": "irt"
+    },
+    "S5-200": {
+      "graph": "sage-real",
+      "noLinks": "irt",
+      "placeGraph": "dirsage-real",
+      "placeNoLinks": "irt"
+    }
+  }
+}
