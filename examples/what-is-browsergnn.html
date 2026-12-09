@@ -49,12 +49,20 @@
     .node circle.fill { fill: var(--accent); transition: opacity 0.6s ease; }
     .node.right circle.base { stroke: var(--good); stroke-width: 4; }
     .node.wrong circle.base { stroke: var(--bad); stroke-width: 4; }
-    .node.sel circle.base { stroke: var(--warm); stroke-width: 4; }
+    .node circle.selring { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; opacity: 0; }
+    .node.sel circle.selring { opacity: 1; }
     .node text.val { font-size: 13px; font-weight: 700; fill: var(--text); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
     .node text.lbl { font-size: 12.5px; fill: var(--text); text-anchor: middle; pointer-events: none; }
     .node.clickable { cursor: pointer; }
     .node.clickable:focus { outline: none; }
-    .node.clickable:focus-visible circle.base { stroke: var(--warm); stroke-width: 5; }
+    .node.clickable:focus-visible circle.selring { opacity: 1; stroke: var(--accent); stroke-width: 3; stroke-dasharray: none; }
+    .legend svg { width: 22px; height: 22px; vertical-align: -6px; margin-right: 4px; }
+    .legend .k-base { fill: var(--node); stroke: var(--edge); stroke-width: 2; }
+    .legend .k-good { stroke: var(--good); stroke-width: 3; }
+    .legend .k-bad { stroke: var(--bad); stroke-width: 3; }
+    .legend .k-sel { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 3 3; }
+    .legend .k-fill { fill: var(--accent); }
+    .legend .k-link { stroke: var(--accent); stroke-width: 4; }
     .compare { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .compare h3 { margin: 0 0 2px; font-size: 1.05rem; }
     .compare .cap { color: var(--muted); font-size: 0.9rem; margin: 0 0 6px; }
@@ -145,9 +153,11 @@
       </div>
     </div>
     <div class="legend">
-      <span><b>✓</b> answered right</span><span><b>✗</b> answered wrong</span>
-      <span><b>62</b> estimated chance, out of 100, that the learner has this skill</span>
-      <span>Fuller circle = higher estimate</span>
+      <span><svg viewBox="0 0 22 22" aria-hidden="true"><circle class="k-base k-good" cx="11" cy="11" r="8"/></svg><b>✓</b> green ring: answered right</span>
+      <span><svg viewBox="0 0 22 22" aria-hidden="true"><circle class="k-base k-bad" cx="11" cy="11" r="8"/></svg><b>✗</b> red ring: answered wrong</span>
+      <span><svg viewBox="0 0 22 22" aria-hidden="true"><circle class="k-base" cx="11" cy="11" r="8"/><circle class="k-fill" cx="11" cy="11" r="6" opacity="0.4"/></svg><b>62</b> grey ring and a number: not asked. The number is the estimated chance, out of 100, that the learner has this skill. Darker shading means a higher estimate</span>
+      <span><svg viewBox="0 0 22 22" aria-hidden="true"><circle class="k-sel" cx="11" cy="11" r="10"/><circle class="k-base" cx="11" cy="11" r="6.5"/></svg>dotted outer ring: the skill you changed last</span>
+      <span><svg viewBox="0 0 22 22" aria-hidden="true"><line class="k-link" x1="2" y1="11" x2="20" y2="11"/></svg>highlighted link: where that answer just spread</span>
     </div>
     <div id="because" aria-live="polite"></div>
   </div>
@@ -186,7 +196,7 @@
   </div>
 
   <h2>For developers</h2>
-  <p class="sub">BrowserGNN is an open-source TypeScript library with an API modelled on PyTorch Geometric. Training in the browser works for GCN layers today; GAT, GraphSAGE and GIN layers run trained models and their in-browser training is in progress.</p>
+  <p class="sub">BrowserGNN is an open-source TypeScript library with an API modelled on PyTorch Geometric. GCN, GAT, GraphSAGE and GIN layers can all be trained in the browser.</p>
   <div class="cta">
     <a class="primary" href="index.html">Open the technical demos</a>
     <a href="training-dashboard.html">Training dashboard</a>
@@ -274,6 +284,7 @@
     const nodes = NAMES.map((name, k) => {
       const [x, y] = POS[k];
       const g = el('g', { class: 'node' + (clickable ? ' clickable' : ''), transform: `translate(${x},${y})` }, svg);
+      el('circle', { class: 'selring', r: R + 5 }, g);
       el('circle', { class: 'base', r: R }, g);
       const fill = el('circle', { class: 'fill', r: R - 4, opacity: 0 }, g);
       const val = el('text', { class: 'val' }, g);
