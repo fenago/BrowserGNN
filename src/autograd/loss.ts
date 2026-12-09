@@ -852,96 +852,119 @@ export function infoNCELoss(
     lossData[i] = -positiveSims[i]! + Math.log(sumExp) + maxSim;
   }
 
-  let lossValue: number;
-  if (reduction === 'mean') {
-    lossValue = lossData.reduce((a, b) => a + b, 0) / batchSize;
-  } else if (reduction === 'sum') {
-    lossValue = lossData.reduce((a, b) => a + b, 0);
-  } else {
-    // Return per-sample losses (simplified gradient for 'none' case)
+  const needsGrad = anchor.requiresGrad || positive.requiresGrad || negatives.requiresGrad;
+
+  // Backward pass shared by all three reductions. `weight(i)` is dTotal/dLoss_i.
+  //
+  // The loss is a function of the unit vectors â = a/|a|, p̂, n̂. With q the softmax over
+  // [positive, negatives] for sample i:
+  //   dL_i/dâ_i = ((q_pos - 1) p̂_i + Σ_k q_k n̂_k) / τ
+  //   dL_i/dp̂_i = (q_pos - 1) â_i / τ
+  //   dL_i/dn̂_k = q_k â_i / τ
+  // and each is then taken through the normalization v -> v/|v|, whose Jacobian is
+  // (I - v̂ v̂ᵀ)/|v|. Leaving that step out gives the gradient for the unit vectors, not
+  // for the inputs.
+  const backwardWith = (weight: (i: number) => number): Tensor[] => {
+    const anchorGrad = new Float32Array(batchSize * embeddingDim);
+    const positiveGrad = new Float32Array(batchSize * embeddingDim);
+    const negativesGrad = new Float32Array(negatives.size);
+
+    for (let i = 0; i < batchSize; i++) {
+      const w = weight(i) / temperature;
+      if (w === 0) continue;
+
+      let maxSim = positiveSims[i]!;
+      for (let k = 0; k < numNegatives; k++) {
+        maxSim = Math.max(maxSim, negativeSims[i * numNegatives + k]!);
+      }
+      const expPos = Math.exp(positiveSims[i]! - maxSim);
+      let sumExp = expPos;
+      for (let k = 0; k < numNegatives; k++) {
+        sumExp += Math.exp(negativeSims[i * numNegatives + k]! - maxSim);
+      }
+      const probPos = expPos / sumExp;
+
+      for (let j = 0; j < embeddingDim; j++) {
+        const idx = i * embeddingDim + j;
+        anchorGrad[idx] = (anchorGrad[idx] ?? 0) + w * (probPos - 1) * positiveNorm[idx]!;
+        positiveGrad[idx] = (positiveGrad[idx] ?? 0) + w * (probPos - 1) * anchorNorm[idx]!;
+      }
+
+      for (let k = 0; k < numNegatives; k++) {
+        const probNeg = Math.exp(negativeSims[i * numNegatives + k]! - maxSim) / sumExp;
+        const negOffset = sharedNegatives ? k * embeddingDim : (i * numNegatives + k) * embeddingDim;
+        for (let j = 0; j < embeddingDim; j++) {
+          const idx = i * embeddingDim + j;
+          anchorGrad[idx] = (anchorGrad[idx] ?? 0) + w * probNeg * negativesNorm[negOffset + j]!;
+          negativesGrad[negOffset + j] = (negativesGrad[negOffset + j] ?? 0) + w * probNeg * anchorNorm[idx]!;
+        }
+      }
+    }
+
+    return [
+      new Tensor(throughNormalization(anchorGrad, anchorNorm, anchor.data.data, embeddingDim), anchor.shape),
+      new Tensor(throughNormalization(positiveGrad, positiveNorm, positive.data.data, embeddingDim), positive.shape),
+      new Tensor(throughNormalization(negativesGrad, negativesNorm, negatives.data.data, embeddingDim), negatives.shape),
+    ];
+  };
+
+  if (reduction === 'none') {
     return new Variable(new Tensor(lossData, [batchSize]), {
-      requiresGrad: anchor.requiresGrad,
-      gradNode: null, // Gradient computation for 'none' case is complex, simplified here
+      requiresGrad: needsGrad,
+      gradNode: needsGrad
+        ? {
+            inputs: [anchor, positive, negatives],
+            backward: (grad: Tensor) => backwardWith(i => grad.data[i] ?? 0),
+            name: 'infonce_none',
+          }
+        : null,
     });
   }
 
-  const lossTensor = new Tensor(new Float32Array([lossValue]), [1]);
+  const total = lossData.reduce((a, b) => a + b, 0);
+  const scale = reduction === 'mean' ? 1 / batchSize : 1;
+  const lossTensor = new Tensor(new Float32Array([total * scale]), [1]);
 
   return new Variable(lossTensor, {
-    requiresGrad: anchor.requiresGrad || positive.requiresGrad || negatives.requiresGrad,
-    gradNode: (anchor.requiresGrad || positive.requiresGrad || negatives.requiresGrad)
+    requiresGrad: needsGrad,
+    gradNode: needsGrad
       ? {
           inputs: [anchor, positive, negatives],
-          backward: (_grad: Tensor) => {
-            const scale = reduction === 'mean' ? 1 / batchSize : 1;
-            const anchorGrad = new Float32Array(batchSize * embeddingDim);
-            const positiveGrad = new Float32Array(batchSize * embeddingDim);
-            const negativesGrad = new Float32Array(negatives.size);
-
-            for (let i = 0; i < batchSize; i++) {
-              // Softmax probabilities
-              const maxSim = Math.max(
-                positiveSims[i]!,
-                ...Array.from(negativeSims.slice(i * numNegatives, (i + 1) * numNegatives))
-              );
-
-              const expPos = Math.exp(positiveSims[i]! - maxSim);
-              const expNegs = new Float32Array(numNegatives);
-              let sumExp = expPos;
-              for (let k = 0; k < numNegatives; k++) {
-                expNegs[k] = Math.exp(negativeSims[i * numNegatives + k]! - maxSim);
-                sumExp += expNegs[k]!;
-              }
-
-              const probPos = expPos / sumExp;
-
-              // Gradient w.r.t. anchor: sum of weighted differences
-              // d/d_anchor = (prob_pos - 1) * positive + sum(prob_neg_k * negative_k)
-              for (let j = 0; j < embeddingDim; j++) {
-                const anchorIdx = i * embeddingDim + j;
-
-                // Positive contribution
-                const posGradContrib = (probPos - 1) / temperature;
-                const posNormVal = positiveNorm[anchorIdx] ?? 0;
-                const ancNormVal = anchorNorm[anchorIdx] ?? 0;
-                const ancGradCurr = anchorGrad[anchorIdx] ?? 0;
-                const posGradCurr = positiveGrad[anchorIdx] ?? 0;
-                anchorGrad[anchorIdx] = ancGradCurr + scale * posGradContrib * posNormVal;
-                positiveGrad[anchorIdx] = posGradCurr + scale * posGradContrib * ancNormVal;
-
-                // Negative contributions
-                for (let k = 0; k < numNegatives; k++) {
-                  const expNegK: number = expNegs[k] ?? 0;
-                  const probNeg: number = expNegK / sumExp;
-                  const negOffset: number = sharedNegatives ? k * embeddingDim : (i * numNegatives + k) * embeddingDim;
-                  const negGradContrib: number = probNeg / temperature;
-
-                  const negNormVal: number = negativesNorm[negOffset + j] ?? 0;
-                  const ancGradCurrNeg: number = anchorGrad[anchorIdx] ?? 0;
-                  anchorGrad[anchorIdx] = ancGradCurrNeg + scale * negGradContrib * negNormVal;
-
-                  if (sharedNegatives) {
-                    const negGradCurrShared: number = negativesGrad[negOffset + j] ?? 0;
-                    negativesGrad[negOffset + j] = negGradCurrShared + scale * negGradContrib * ancNormVal;
-                  } else {
-                    const negGradIdx: number = (i * numNegatives + k) * embeddingDim + j;
-                    const negGradCurrUnshared: number = negativesGrad[negGradIdx] ?? 0;
-                    negativesGrad[negGradIdx] = negGradCurrUnshared + scale * negGradContrib * ancNormVal;
-                  }
-                }
-              }
-            }
-
-            return [
-              new Tensor(anchorGrad, anchor.shape),
-              new Tensor(positiveGrad, positive.shape),
-              new Tensor(negativesGrad, negatives.shape),
-            ];
-          },
+          backward: (_grad: Tensor) => backwardWith(() => scale),
           name: 'infonce',
         }
       : null,
   });
+}
+
+/**
+ * Take a gradient with respect to unit vectors back to the vectors they were made from.
+ * For v̂ = v/|v|: dL/dv = (g - (g·v̂) v̂) / |v|, with |v| as used by normalizeEmbeddings.
+ */
+function throughNormalization(
+  gradUnit: Float32Array,
+  unit: Float32Array,
+  raw: Float32Array,
+  dim: number
+): Float32Array {
+  const out = new Float32Array(gradUnit.length);
+  const numVectors = gradUnit.length / dim;
+
+  for (let i = 0; i < numVectors; i++) {
+    let normSq = 0;
+    let dot = 0;
+    for (let j = 0; j < dim; j++) {
+      const v = raw[i * dim + j]!;
+      normSq += v * v;
+      dot += gradUnit[i * dim + j]! * unit[i * dim + j]!;
+    }
+    const norm = Math.sqrt(normSq + 1e-8);
+    for (let j = 0; j < dim; j++) {
+      out[i * dim + j] = (gradUnit[i * dim + j]! - dot * unit[i * dim + j]!) / norm;
+    }
+  }
+
+  return out;
 }
 
 /**
