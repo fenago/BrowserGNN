@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"><title>links-matter: browser timing</title></head>
+<body>
+<h1>links-matter: timing in a Web Worker</h1>
+<p>Simulated learners on a 200-skill graph. Nothing leaves this page.</p>
+<pre id="out">running...</pre>
+<script>
+  // settings.json and worker.js are written next to this file by the build step in README.md
+  window.benchResult = null;
+  fetch('settings.json').then(r => r.json()).then(frozen => {
+    const worker = new Worker('worker.js');
+    const methods = new URLSearchParams(location.search).get('methods')?.split(',') ?? ['dirsage-real', 'sage-none', 'gat-real', 'gcn-real'];
+    worker.onmessage = e => {
+      const r = e.data.done ?? e.data.partial;
+      document.getElementById('out').textContent = JSON.stringify(r, null, 2);
+      if (e.data.done) window.benchResult = e.data.done;
+    };
+    worker.onerror = e => { document.getElementById('out').textContent = 'error: ' + e.message; window.benchResult = { error: e.message }; };
+    worker.postMessage({ settings: frozen.settings, S: 200, methods });
+  });
+</script>
+</body>
+</html>

@@ -72,7 +72,7 @@ BrowserGNN aims to become the **"PyTorch Geometric for the browser"** - enabling
 - ✅ **ChebConv** - Chebyshev spectral graph convolution
 - ✅ **TopKPool** - Top-k graph pooling layer
 - ✅ **GlobalPool** - Global mean/max/sum/attention pooling
-- ✅ **Model Zoo** - Pre-built education-focused models:
+- ✅ **Model Zoo** - Education-focused model architectures (untrained; not shown to beat a simple model):
   - StudentMasteryPredictor for knowledge assessment
   - LearningPathRecommender for curriculum sequencing
   - ConceptPrerequisiteMapper for dependency analysis
@@ -292,7 +292,7 @@ BrowserGNN is designed to power the next generation of **privacy-preserving educ
 
 #### Knowledge Tracing with GNNs
 
-Traditional knowledge tracing treats concepts independently. GNNs understand that **mastering fractions helps with ratios**.
+**Tested 2026-12-09: no gain.** In a pre-registered experiment, graph models using prerequisite links did not estimate unanswered skills better than an item-response model (the learner's overall level plus each skill's difficulty), on simulated learners or on the Junyi Academy data set. See [What we tested and found](./README.md#what-we-tested-and-found) and [`experiments/links-matter/`](./experiments/links-matter/). The diagram below is the original vision and is kept for the record; it is not a claim that this works.
 
 ```
 ┌─────────────────────────────────────────────────────────┐
@@ -321,7 +321,7 @@ Traditional knowledge tracing treats concepts independently. GNNs understand tha
 
 | Model | Purpose | Status |
 |-------|---------|--------|
-| KnowledgeTracerGNN | Predict concept mastery | ⏳ Research |
+| KnowledgeTracerGNN | Estimate concept mastery | Tested: no gain over an item-response model. On hold unless real data shows nearly independent skill strands |
 | ProductiveStruggleDetector | Identify optimal challenge zone | ⏳ Research |
 | PrerequisiteGapFinder | Find missing foundational knowledge | ⏳ Research |
 | PeerLearningMatcher | Privacy-preserving collaboration | ⏳ Research |
@@ -382,7 +382,7 @@ Traditional knowledge tracing treats concepts independently. GNNs understand tha
          [COMPLETE] GIN, EdgeConv, ChebConv, TopKPool, datasets, Model Zoo, serialization
 
 2025 Q1  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ Phase 5: Educational AI
-         [PLANNED] LearningScience.ai integration, knowledge tracing
+         [PLANNED] LearningScience.ai integration (knowledge tracing with links: tested 2026-12, no gain)
 
 2025+    ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ Phase 5: Extended Features
          [VISION] Heterogeneous graphs, ONNX import, more model zoo
