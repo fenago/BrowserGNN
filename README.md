@@ -2,7 +2,7 @@
 
 <div align="center">
 
-**The World's First Comprehensive Graph Neural Network Library for the Browser**
+**One of the First Comprehensive Graph Neural Network Libraries for the Browser**
 
 [![npm version](https://img.shields.io/npm/v/browser-gnn.svg)](https://www.npmjs.com/package/browser-gnn)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
@@ -29,7 +29,7 @@
 | Server costs | Zero infrastructure |
 | Limited scalability | Scales with user devices |
 
-**This is the first library in the world to provide:**
+**This is one of the first libraries to provide:**
 - Complete GCN, GAT, GraphSAGE, and GIN implementations in pure TypeScript
 - Full training support with autograd, optimizers, and loss functions
 - Pre-built education-focused models (Model Zoo)
@@ -680,7 +680,7 @@ If you use BrowserGNN in your research, please cite:
 ```bibtex
 @software{browsergnn2024,
   author = {Dr. Lee},
-  title = {BrowserGNN: The World's First Graph Neural Network Library for the Browser},
+  title = {BrowserGNN: One of the First Graph Neural Network Libraries for the Browser},
   year = {2024},
   url = {https://github.com/fenago/BrowserGNN}
 }

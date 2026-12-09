@@ -222,7 +222,7 @@ Create `test.html`:
 {
   "name": "browser-gnn",
   "version": "0.1.0",
-  "description": "BrowserGNN by Dr. Lee - The World's First Comprehensive Graph Neural Network Library for the Browser",
+  "description": "BrowserGNN by Dr. Lee - One of the First Comprehensive Graph Neural Network Libraries for the Browser",
   "author": "Dr. Lee",
   "license": "MIT",
   "main": "dist/index.js",

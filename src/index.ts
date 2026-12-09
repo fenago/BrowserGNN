@@ -1,7 +1,7 @@
 /**
  * BrowserGNN by Dr. Lee
  *
- * The first comprehensive Graph Neural Network library for the browser.
+ * One of the first comprehensive Graph Neural Network libraries for the browser.
  * Enables client-side graph learning with WebGPU acceleration and WASM fallback.
  *
  * @packageDocumentation
