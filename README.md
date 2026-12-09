@@ -170,7 +170,7 @@ const { recommendations } = await recommender.recommend(curriculum, masteredConc
 - Independent review: [`experiments/links-matter/VAL_REVIEW.md`](./experiments/links-matter/VAL_REVIEW.md)
 - Not tested: real learners using a product, and data sets other than Junyi.
 
-Data: Junyi Academy Math Practicing Log. Chang, H.-S., Hsu, H.-J. and Chen, K.-T., "Modeling Exercise Relationships in E-Learning: A Unified Approach", Educational Data Mining (EDM) 2015. It was used for evaluation only, under the data set's non-commercial terms. No Junyi data is in this repository; only aggregate scores are.
+Data: Junyi Academy Math Practicing Log. Haw-Shiuan Chang, Hwai-Jung Hsu and Kuan-Ta Chen, "Modeling Exercise Relationships in E-Learning: A Unified Approach," International Conference on Educational Data Mining (EDM), 2015. The data set has no named licence; its README says "Any form of commercial usage is not allowed!" and asks for this citation. It was used here for non-commercial research evaluation only. The data is not redistributed: no file or row of it, and nothing per learner, is in this repository, only aggregate scores. To obtain it, see [PSLC DataShop, dataset 1198](https://pslcdatashop.web.cmu.edu/DatasetInfo?datasetId=1198). Details: [`experiments/links-matter/README.md`](./experiments/links-matter/README.md#real-data-source-citation-and-terms).
 
 ---
 

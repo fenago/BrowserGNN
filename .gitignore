@@ -40,3 +40,11 @@ pnpm-lock.yaml
 # links-matter experiment build output
 experiments/links-matter/.build/
 experiments/links-matter/dev/
+
+# Junyi Academy Math Practicing Log: non-commercial terms, never commit the data or files derived from it
+*.rar
+junyi_*.csv
+junyi_*.txt
+junyi*.json
+relationship_annotation_*.csv
+junyi-dl/

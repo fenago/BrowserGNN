@@ -12,7 +12,8 @@
 - **Pre-registered experiment added** (`experiments/links-matter/`, with an independent
   review in `VAL_REVIEW.md`): prerequisite links did not improve estimates of unanswered
   skills over an item-response model, on simulated learners or on the Junyi Academy data
-  set (evaluation only, non-commercial terms; no Junyi data is in the repository). GAT with
+  set (Chang, Hsu and Chen, EDM 2015; evaluation only, non-commercial terms; no Junyi data
+  is in the repository; full citation and terms in `experiments/links-matter/README.md`). GAT with
   links was worse than GAT without.
 - The front page now scores three methods live on the same hidden skills (each skill on
   its own, an item-response model, the graph model), uses the item-response model as the

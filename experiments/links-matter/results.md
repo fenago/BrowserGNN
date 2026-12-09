@@ -274,6 +274,8 @@ Leak guard: 0 test learners shared with a class across 450 units (the run throws
 
 ## Real data: Junyi Academy (evaluation only, non-commercial terms)
 
+Data: Junyi Academy Math Practicing Log. Haw-Shiuan Chang, Hwai-Jung Hsu and Kuan-Ta Chen, "Modeling Exercise Relationships in E-Learning: A Unified Approach," International Conference on Educational Data Mining (EDM), 2015. The data set has no named licence; its README says "Any form of commercial usage is not allowed!" and asks for this citation. Used for non-commercial research evaluation only. The data is not redistributed here: only aggregate scores are. Source and how to obtain it: README.md, "Real data: source, citation and terms".
+
 Generated from `real-runs.jsonl` (30 folds of 200 class learners and 30 test learners; 200 exercises, 191 prerequisite links among them; frozen settings 5366b52dace390b9, no tuning on this data). Task: from a learner's first N answers, predict the first later answer on each exercise not yet answered. See REAL_DATA_PLAN.md for what differs from the simulation.
 
 Chosen on folds 1 to 10: graph model **dirsage-real**, method without links **irt**. Scored on folds 11 to 30, at 20 answers:
