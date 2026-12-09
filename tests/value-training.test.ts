@@ -235,6 +235,27 @@ describe('GCN gradient check (analytic vs float64 finite differences)', () => {
   }
 });
 
+describe('GCNConv.backward hand-computed (normalize=false, bias=false)', () => {
+  it('path 0 - 1 - 2 with dOut = 1 everywhere', () => {
+    const g = new GraphData({ x: [1, 3, 5], numNodes: 3, numFeatures: 1, edgeIndex: [0, 1, 1, 2, 1, 0, 2, 1], numEdges: 4 });
+    const layer = new GCNConv({ inChannels: 1, outChannels: 1, normalize: false, bias: false });
+    layer.namedParameters().get('weight')!.tensor.data.set([2]);
+    const vars = layer.getTrainableVariables();
+    expect(vars.length).toBe(1);
+    layer.forward(g);
+    const dX = layer.backward(new Tensor(new Float32Array([1, 1, 1]), [3, 1]));
+    // out = (A + I) x w, so dOut/dx_j = w * (column sum of A + I) = 2 * [2, 3, 2]
+    expect(Array.from(dX.data)).toEqual([4, 6, 4]);
+    // dW = sum_j x_j * (column sum j) = 1*2 + 3*3 + 5*2
+    expect(Array.from(vars[0]!.grad!.data)).toEqual([21]);
+  });
+
+  it('backward before forward throws', () => {
+    const layer = new GCNConv({ inChannels: 1, outChannels: 1 });
+    expect(() => layer.backward(new Tensor(new Float32Array([1]), [1, 1]))).toThrow(/forward\(\) before backward/);
+  });
+});
+
 describe('Trainer updates the weights', () => {
   it('first Adam step moves every weight by lr against the sign of its gradient', () => {
     const p = makeProblem('undirected-one-loop', 6);
