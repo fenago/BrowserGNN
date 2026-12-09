@@ -18,6 +18,7 @@ import { GraphData } from '../core/graph';
 import { MessagePassing } from '../core/sparse';
 import { GPUSparse, GPUTensor, isGPUAvailable } from '../core/gpu-sparse';
 import { Module } from '../nn/module';
+import { Variable } from '../autograd/variable';
 
 export interface GINConvConfig {
   inChannels: number;
@@ -45,6 +46,19 @@ export class GINConv extends Module {
   readonly trainEpsilon: boolean;
   readonly useBias: boolean;
   readonly numLayers: number;
+
+  // What the last forward pass computed, kept for backward()
+  private _backwardCache: {
+    x: Tensor;
+    src: Uint32Array;
+    dst: Uint32Array;
+    eps: number;
+    /** (1 + eps) x + sum of neighbours, [numNodes, inChannels] */
+    combined: Tensor;
+    /** MLP hidden layer after ReLU, [numNodes, hiddenChannels] */
+    hidden: Tensor;
+    numNodes: number;
+  } | null = null;
 
   constructor(config: GINConvConfig) {
     super();
@@ -187,6 +201,8 @@ export class GINConv extends Module {
       }
     }
 
+    this._cacheForBackward(input, eps, combinedTensor, hidden);
+
     // Return new GraphData with updated features
     return input.withFeatures(output);
   }
@@ -272,7 +288,144 @@ export class GINConv extends Module {
       }
     }
 
+    this._cacheForBackward(input, eps, combinedTensor, hidden);
+
     return input.withFeatures(output);
+  }
+
+  /**
+   * Remember what backward() needs from this forward pass (references, no copies).
+   */
+  private _cacheForBackward(input: GraphData, eps: number, combined: Tensor, hidden: Tensor): void {
+    const { x, edgeIndex, numEdges, numNodes } = input;
+    this._backwardCache = {
+      x,
+      src: edgeIndex.subarray(0, numEdges),
+      dst: edgeIndex.subarray(numEdges, 2 * numEdges),
+      eps,
+      combined,
+      hidden,
+      numNodes,
+    };
+  }
+
+  /**
+   * Trainable parameters as autograd Variables, in the order
+   * [epsilon, mlp_weight1, mlp_bias1, mlp_weight2, mlp_bias2]. epsilon is included only
+   * when trainEpsilon is true, the biases only when bias is true. The same Variable
+   * objects are returned on every call and share memory with the layer's parameters.
+   */
+  getTrainableVariables(): Variable[] {
+    return this._ownTrainableVariables();
+  }
+
+  /**
+   * Backward pass for the most recent forward() call.
+   *
+   * The layer computes
+   *   c   = (1 + eps) x + sum of neighbours' x
+   *   h   = ReLU(c W1 + b1)
+   *   out = h W2 + b2
+   * Given dOut = dLoss/dOut this adds the gradients of W2, b2, W1, b1 and (when it is
+   * trainable) eps to their Variables and returns dLoss/dX:
+   *   dW2 = h^T dOut,  db2 = column sums of dOut,  dh = dOut W2^T
+   *   dpre = dh where h > 0, else 0
+   *   dW1 = c^T dpre,  db1 = column sums of dpre,  dc = dpre W1^T
+   *   deps = sum of dc * x
+   *   dX = (1 + eps) dc + (each edge passes its target's dc back to its source)
+   * Sums are accumulated in double precision.
+   *
+   * @param gradOutput dLoss/dOut, shape [numNodes, outChannels]
+   * @returns dLoss/dX, shape [numNodes, inChannels]
+   */
+  backward(gradOutput: Tensor): Tensor {
+    const cache = this._backwardCache;
+    if (!cache) {
+      throw new Error('GINConv.backward: call forward() before backward()');
+    }
+    const { x, src, dst, eps, combined, hidden, numNodes } = cache;
+    const inC = this.inChannels;
+    const hidC = this.hiddenChannels;
+    const outC = this.outChannels;
+    if (gradOutput.shape[0] !== numNodes || gradOutput.shape[1] !== outC) {
+      throw new Error(
+        `GINConv.backward: expected gradient of shape [${numNodes}, ${outC}], got [${gradOutput.shape.join(', ')}]`
+      );
+    }
+
+    const dOut = gradOutput.data;
+    const weight1 = this._parameters.get('mlp_weight1')!.tensor.data;
+    const weight2 = this._parameters.get('mlp_weight2')!.tensor.data;
+
+    // Second linear layer, then the ReLU
+    const dW2 = new Float64Array(hidC * outC);
+    const dPre = new Float64Array(numNodes * hidC);
+    for (let n = 0; n < numNodes; n++) {
+      for (let q = 0; q < hidC; q++) {
+        const hv = hidden.data[n * hidC + q]!;
+        let acc = 0;
+        for (let o = 0; o < outC; o++) {
+          const g = dOut[n * outC + o]!;
+          dW2[q * outC + o]! += hv * g;
+          acc += g * weight2[q * outC + o]!;
+        }
+        // hidden = ReLU(pre): the gradient passes only where pre > 0, i.e. hidden > 0
+        dPre[n * hidC + q] = hv > 0 ? acc : 0;
+      }
+    }
+
+    // First linear layer
+    const dW1 = new Float64Array(inC * hidC);
+    const dComb = new Float64Array(numNodes * inC);
+    for (let n = 0; n < numNodes; n++) {
+      for (let i = 0; i < inC; i++) {
+        const cv = combined.data[n * inC + i]!;
+        let acc = 0;
+        for (let q = 0; q < hidC; q++) {
+          const g = dPre[n * hidC + q]!;
+          dW1[i * hidC + q]! += cv * g;
+          acc += g * weight1[i * hidC + q]!;
+        }
+        dComb[n * inC + i] = acc;
+      }
+    }
+
+    // combined = (1 + eps) x + sum over incoming edges of x_source
+    const dX = new Float64Array(numNodes * inC);
+    let dEps = 0;
+    for (let i = 0; i < dX.length; i++) {
+      dX[i] = (1 + eps) * dComb[i]!;
+      dEps += dComb[i]! * x.data[i]!;
+    }
+    for (let e = 0; e < src.length; e++) {
+      const s = src[e]!;
+      const t = dst[e]!;
+      for (let i = 0; i < inC; i++) dX[s * inC + i]! += dComb[t * inC + i]!;
+    }
+
+    const columnSums = (grad: ArrayLike<number>, width: number): Float32Array => {
+      const sums = new Float64Array(width);
+      for (let n = 0; n < numNodes; n++) {
+        for (let o = 0; o < width; o++) sums[o]! += grad[n * width + o]!;
+      }
+      return Float32Array.from(sums);
+    };
+
+    for (const variable of this.getTrainableVariables()) {
+      if (variable.name === 'epsilon') {
+        variable.accumulateGrad(new Tensor(new Float32Array([dEps]), [1]));
+      } else if (variable.name === 'mlp_weight1') {
+        variable.accumulateGrad(new Tensor(Float32Array.from(dW1), [inC, hidC]));
+      } else if (variable.name === 'mlp_bias1') {
+        variable.accumulateGrad(new Tensor(columnSums(dPre, hidC), [hidC]));
+      } else if (variable.name === 'mlp_weight2') {
+        variable.accumulateGrad(new Tensor(Float32Array.from(dW2), [hidC, outC]));
+      } else if (variable.name === 'mlp_bias2') {
+        variable.accumulateGrad(new Tensor(columnSums(dOut, outC), [outC]));
+      }
+    }
+
+    return new Tensor(Float32Array.from(dX), [numNodes, inC]);
   }
 
   /**

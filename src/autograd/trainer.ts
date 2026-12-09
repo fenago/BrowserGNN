@@ -53,8 +53,9 @@ export interface TrainerConfig {
  *  - `getTrainableVariables()` if it has parameters: the same Variable objects on
  *    every call, sharing memory with the weights used by forward().
  *
- * GCNConv, GATConv, SAGEConv and ReLU implement both. GINConv does not have a
- * backward pass yet; training a model that contains it throws an error.
+ * GCNConv, GATConv, SAGEConv, GINConv and ReLU implement both. The other activations
+ * and Linear do not have a backward pass; training a model that contains one throws
+ * an error.
  */
 export interface TrainableLayer {
   forward(input: GraphData): GraphData;
@@ -63,7 +64,7 @@ export interface TrainableLayer {
 }
 
 /** Layers of this library that implement backward(), for error messages. */
-const TRAINABLE_LAYERS = 'GCNConv, GATConv, SAGEConv, ReLU';
+const TRAINABLE_LAYERS = 'GCNConv, GATConv, SAGEConv, GINConv, ReLU';
 
 function layerName(layer: TrainableLayer): string {
   return (layer as object).constructor?.name || 'layer';

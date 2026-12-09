@@ -7,7 +7,7 @@
  *  - layers with no backward pass fail loudly instead of silently not learning
  */
 import { describe, it, expect } from 'vitest';
-import { GraphData, GCNConv, GINConv, ReLU, Sigmoid, Adam, SGD, Trainer, GNNModel, Tensor } from '../src';
+import { GraphData, GCNConv, ReLU, Sigmoid, Adam, SGD, Trainer, GNNModel, Tensor } from '../src';
 import { lcg, seedParameters } from './value-helpers';
 import { karateGraph, KARATE_LABELS, KARATE_N } from './fixtures/karate';
 
@@ -342,20 +342,7 @@ describe('Layers without a backward pass fail loudly in training', () => {
   });
   const labels = [0, 1, 0];
   const mask = [true, true, true];
-  const untrainable = {
-    GINConv: () => new GINConv({ inChannels: 2, outChannels: 2 }),
-  };
-
-  for (const [name, make] of Object.entries(untrainable)) {
-    it(`${name}: forward works, trainStep and train throw a clear error`, async () => {
-      const model = new GNNModel().addLayer(make());
-      expect(model.forward(graph).x.shape).toEqual([3, 2]);
-      const trainer = new Trainer({ optimizer: new Adam(model.getVariables(), { lr: 0.01 }) });
-      const pattern = new RegExp(`${name}.*no backward pass`);
-      expect(() => trainer.trainStep(model, graph, labels, mask)).toThrow(pattern);
-      await expect(trainer.train(model, graph, labels, mask)).rejects.toThrow(pattern);
-    });
-  }
+  // GATConv, SAGEConv and GINConv used to be listed here; they now train.
 
   it('an activation without a backward pass is named in the error', () => {
     const model = new GNNModel()
