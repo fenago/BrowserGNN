@@ -6,11 +6,15 @@
  * "Topology Adaptive Graph Convolutional Networks"
  * by Du et al. (2017)
  *
- * Formula: x' = Σ_{k=0}^{K} D^{-1/2} A^k D^{-1/2} X Θ_k
+ * Formula: x' = Σ_{k=0}^{K} Â^k X Θ_k, with Â = D^{-1/2} (A + I) D^{-1/2}
+ *
+ * Note: this layer adds a self-loop to every node that lacks one before normalizing
+ * (PyTorch Geometric's TAGConv does not add self-loops). With `normalize: false`,
+ * Â = A + I.
  *
  * where:
- * - A^k represents k-hop adjacency (A applied k times)
- * - D is the degree matrix
+ * - Â^k is the normalized adjacency applied k times (k hops)
+ * - D is the degree matrix of A + I
  * - Θ_k is the learnable weight for hop k
  *
  * TAGConv efficiently captures multi-hop neighborhood information
@@ -132,11 +136,10 @@ export class TAGConv extends Module {
       );
     }
 
-    // Add self-loops for proper message passing
-    let processedGraph = input;
-    if (!input.hasSelfLoops()) {
-      processedGraph = input.addSelfLoops();
-    }
+    // Add the missing self-loops. GraphData.addSelfLoops() only adds a loop to nodes
+    // that do not have one, so it is called unconditionally: skipping it whenever the
+    // graph already had one self-loop left every other node without its own.
+    const processedGraph = input.addSelfLoops();
 
     // Compute normalization coefficients
     const norm = this.normalize
@@ -210,10 +213,8 @@ export class TAGConv extends Module {
       );
     }
 
-    let processedGraph = input;
-    if (!input.hasSelfLoops()) {
-      processedGraph = input.addSelfLoops();
-    }
+    // See forward(): always add the missing self-loops
+    const processedGraph = input.addSelfLoops();
 
     const norm = this.normalize
       ? computeGCNNorm(processedGraph.edgeIndex, processedGraph.numEdges, numNodes, false)
