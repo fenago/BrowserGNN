@@ -11,6 +11,7 @@ export default defineConfig({
       input: {
         main: resolve(__dirname, 'examples/index.html'),
         dashboard: resolve(__dirname, 'examples/training-dashboard.html'),
+        explainer: resolve(__dirname, 'examples/what-is-browsergnn.html'),
       },
     },
   },
