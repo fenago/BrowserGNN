@@ -7,6 +7,7 @@
 
 import { Tensor } from '../core/tensor';
 import { GraphData } from '../core/graph';
+import { Variable } from '../autograd/variable';
 
 /**
  * Parameter storage for modules
@@ -25,6 +26,8 @@ export abstract class Module {
   protected _parameters: Map<string, Parameter> = new Map();
   protected _modules: Map<string, Module> = new Map();
   protected _buffers: Map<string, Tensor> = new Map();
+  // Trainable views of this module's own parameters, created on first use
+  private _trainableVariableCache: Map<string, Variable> = new Map();
 
   /**
    * Forward pass - must be implemented by subclasses
@@ -50,6 +53,29 @@ export abstract class Module {
    */
   protected registerBuffer(name: string, tensor: Tensor): void {
     this._buffers.set(name, tensor);
+  }
+
+  /**
+   * This module's own parameters as autograd Variables, in registration order.
+   *
+   * Each Variable wraps the same Tensor as the parameter, so an optimizer that updates
+   * the Variable updates the module. The same Variable objects are returned on every
+   * call, so they can be handed to an optimizer once. Parameters registered with
+   * requiresGrad = false are left out. Layers that implement backward() expose this
+   * through a public getTrainableVariables().
+   */
+  protected _ownTrainableVariables(): Variable[] {
+    const variables: Variable[] = [];
+    for (const [name, param] of this._parameters) {
+      if (!param.requiresGrad) continue;
+      let variable = this._trainableVariableCache.get(name);
+      if (!variable || variable.data !== param.tensor) {
+        variable = new Variable(param.tensor, { requiresGrad: true, name });
+        this._trainableVariableCache.set(name, variable);
+      }
+      variables.push(variable);
+    }
+    return variables;
   }
 
   /**

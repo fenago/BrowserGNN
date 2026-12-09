@@ -53,7 +53,7 @@ export interface TrainerConfig {
  *  - `getTrainableVariables()` if it has parameters: the same Variable objects on
  *    every call, sharing memory with the weights used by forward().
  *
- * GCNConv and ReLU implement both. GATConv, SAGEConv and GINConv do not have a
+ * GCNConv, GATConv and ReLU implement both. SAGEConv and GINConv do not have a
  * backward pass yet; training a model that contains one throws an error.
  */
 export interface TrainableLayer {
@@ -61,6 +61,9 @@ export interface TrainableLayer {
   getTrainableVariables?(): Variable[];
   backward?(gradOutput: Tensor): Tensor;
 }
+
+/** Layers of this library that implement backward(), for error messages. */
+const TRAINABLE_LAYERS = 'GCNConv, GATConv, ReLU';
 
 function layerName(layer: TrainableLayer): string {
   return (layer as object).constructor?.name || 'layer';
@@ -124,12 +127,12 @@ export class GNNModel {
       if (typeof layer.backward !== 'function') {
         throw new Error(
           `${layerName(layer)} has no backward pass, so a model that contains it cannot be trained ` +
-            `(its weights would never change). Layers with a backward pass: GCNConv, ReLU.`
+            `(its weights would never change). Layers with a backward pass: ${TRAINABLE_LAYERS}.`
         );
       }
     }
     if (this._variables.length === 0) {
-      throw new Error('GNNModel has no trainable variables: add at least one trainable layer (GCNConv).');
+      throw new Error(`GNNModel has no trainable variables: add at least one layer with weights (${TRAINABLE_LAYERS}).`);
     }
   }
 
