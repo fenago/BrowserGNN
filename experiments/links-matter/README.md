@@ -13,7 +13,7 @@ Pre-registered in `PREREGISTRATION.md` (commit 292cb74, before any run). Run 202
 
 **GAT in particular:** with real links it is 0.4 to 1.3 points *below* the same GAT with no links in every counted cell, and takes several times as many questions to place a learner. GCN behaves the same way. Only the GraphSAGE family (separate weights for the skill itself and for its neighbours) does not lose from the links.
 
-**Real data (Junyi Academy, 30 folds, frozen settings, evaluation only):** the direction does not hold. Best graph model minus best method without links at 20 answers: -0.1 points [-0.6, 0.5], AUC -0.015 [-0.025, -0.006].
+**Real data (Junyi Academy Math Practicing Log, Chang, Hsu and Chen, EDM 2015; 30 folds, frozen settings, non-commercial research evaluation only; [citation and terms below](#real-data-source-citation-and-terms)):** the direction does not hold. Best graph model minus best method without links at 20 answers: -0.1 points [-0.6, 0.5], AUC -0.015 [-0.025, -0.006].
 
 ## Why, as far as this experiment can say
 
@@ -44,6 +44,20 @@ Every per-answer update is far inside the 500 ms budget. Page: `browser-bench/`.
 - Placement: networks were not fine-tuned between questions; 10 learners per seed.
 - Junyi: learners chose their own exercises, only exercises they later tried are scored, nothing was tuned on it, 191 links among 200 exercises (sparser than the simulated graphs), and its terms forbid commercial use.
 - Nothing was compared with PyTorch Geometric. Browser timing is one run in one browser.
+
+## Real data: source, citation and terms
+
+The real-data result was computed on the **Junyi Academy Math Practicing Log** (the problem log to January 2015 and the site's expert-drawn prerequisite map).
+
+Citation, as the data set's README requires of published work:
+
+> Haw-Shiuan Chang, Hwai-Jung Hsu and Kuan-Ta Chen, "Modeling Exercise Relationships in E-Learning: A Unified Approach," International Conference on Educational Data Mining (EDM), 2015.
+
+- **Terms.** The data set carries no named licence (it is not under a Creative Commons or open-source licence). Its README, section "Authorization", says: "Any form of commercial usage is not allowed!" and "Please cite the following paper if you publish your work".
+- **Use here.** Non-commercial research evaluation only. Nothing was tuned on it, and no model fitted on it is distributed or shipped in any product.
+- **Not redistributed.** No file of the data set, no row of it, no exercise name from it and no per-learner file derived from it is in this repository or its history. `real-runs.jsonl` holds, for each of 30 folds, scores pooled over that fold's 30 test learners, plus timings and counts. `.gitignore` excludes the data files by name.
+- **How to obtain it.** The original source is PSLC DataShop, dataset 1198: <https://pslcdatashop.web.cmu.edu/DatasetInfo?datasetId=1198> (Files tab; needs a DataShop login, and DataShop's own terms of use apply there). The copy used here was fetched on 2026-12-08 from a public mirror, <https://base.ustc.edu.cn/data/JunyiAcademy_Math_Practicing_Log/>, whose README carries the same terms. Then follow the header comments of `real-prep.ts` and `real-eval.ts`.
+- This is a different data set from the later "Junyi Academy Online Learning Activity Dataset" (2020), which was not used.
 
 ## Files
 

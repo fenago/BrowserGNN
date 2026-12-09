@@ -292,7 +292,7 @@ BrowserGNN is designed to power the next generation of **privacy-preserving educ
 
 #### Knowledge Tracing with GNNs
 
-**Tested 2026-12-09: no gain.** In a pre-registered experiment, graph models using prerequisite links did not estimate unanswered skills better than an item-response model (the learner's overall level plus each skill's difficulty), on simulated learners or on the Junyi Academy data set. See [What we tested and found](./README.md#what-we-tested-and-found) and [`experiments/links-matter/`](./experiments/links-matter/). The diagram below is the original vision and is kept for the record; it is not a claim that this works.
+**Tested 2026-12-09: no gain.** In a pre-registered experiment, graph models using prerequisite links did not estimate unanswered skills better than an item-response model (the learner's overall level plus each skill's difficulty), on simulated learners or on the Junyi Academy Math Practicing Log (Chang, Hsu and Chen, EDM 2015; non-commercial research evaluation only; [citation and terms](./experiments/links-matter/README.md#real-data-source-citation-and-terms)). See [What we tested and found](./README.md#what-we-tested-and-found) and [`experiments/links-matter/`](./experiments/links-matter/). The diagram below is the original vision and is kept for the record; it is not a claim that this works.
 
 ```
 ┌─────────────────────────────────────────────────────────┐

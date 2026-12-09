@@ -35,7 +35,7 @@ Several compelling reasons:
 
 ### Does a graph model estimate what a learner knows better than a simple model?
 
-Not in our test. In a pre-registered experiment, graph models using prerequisite links did not estimate unanswered skills better than an item-response model (the learner's overall level plus each skill's difficulty), on simulated learners or on the Junyi Academy data set (used for evaluation only, under its non-commercial terms). GAT with links was worse than GAT without. An earlier figure of about 78% against 68% came from a baseline that ignored the learner's overall level and has been withdrawn.
+Not in our test. In a pre-registered experiment, graph models using prerequisite links did not estimate unanswered skills better than an item-response model (the learner's overall level plus each skill's difficulty), on simulated learners or on the Junyi Academy Math Practicing Log (Chang, Hsu and Chen, EDM 2015; used for non-commercial research evaluation only, not redistributed here; [citation and terms](./experiments/links-matter/README.md#real-data-source-citation-and-terms)). GAT with links was worse than GAT without. An earlier figure of about 78% against 68% came from a baseline that ignored the learner's overall level and has been withdrawn.
 
 Links did help in simulations where the structure carries information a simple model cannot see: about +5 points when skills fall into nearly independent strands, and +14 to +32 points when a skill strictly depends on another. So measure it on your data: run with the real links, with no links and with rewired links, against a simple model with no graph. Details: [What we tested and found](./README.md#what-we-tested-and-found) and [`experiments/links-matter/`](./experiments/links-matter/).
 

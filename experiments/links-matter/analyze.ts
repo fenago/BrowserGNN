@@ -219,6 +219,8 @@ if (!dev && existsSync(realFile)) {
   say();
   say('## Real data: Junyi Academy (evaluation only, non-commercial terms)');
   say();
+  say(`Data: Junyi Academy Math Practicing Log. Haw-Shiuan Chang, Hwai-Jung Hsu and Kuan-Ta Chen, "Modeling Exercise Relationships in E-Learning: A Unified Approach," International Conference on Educational Data Mining (EDM), 2015. The data set has no named licence; its README says "Any form of commercial usage is not allowed!" and asks for this citation. Used for non-commercial research evaluation only. The data is not redistributed here: only aggregate scores are. Source and how to obtain it: README.md, "Real data: source, citation and terms".`);
+  say();
   say(`Generated from \`real-runs.jsonl\` (${ru.length} folds of 200 class learners and 30 test learners; ${String(real.header.skills)} exercises, ${String(real.header.links)} prerequisite links among them; frozen settings ${String(real.header.settingsHash)}, no tuning on this data). Task: from a learner's first N answers, predict the first later answer on each exercise not yet answered. See REAL_DATA_PLAN.md for what differs from the simulation.`);
   say();
   say(`Chosen on folds 1 to 10: graph model **${g}**, method without links **${n}**. Scored on folds 11 to 30, at 20 answers:`);

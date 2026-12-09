@@ -1,6 +1,6 @@
 # What Makes BrowserGNN Novel?
 
-> **Status note, 2026-12-09.** This is an early planning document. The education ideas below are proposals, not results. One of them has since been tested: in a pre-registered experiment, graph models using prerequisite links did **not** estimate what a learner knows better than an item-response model, on simulated learners or on the Junyi Academy data set. See [What we tested and found](./README.md#what-we-tested-and-found). What the library does deliver is graph neural network layers that run and train in the browser.
+> **Status note, 2026-12-09.** This is an early planning document. The education ideas below are proposals, not results. One of them has since been tested: in a pre-registered experiment, graph models using prerequisite links did **not** estimate what a learner knows better than an item-response model, on simulated learners or on the Junyi Academy Math Practicing Log (Chang, Hsu and Chen, EDM 2015; non-commercial research evaluation only; [citation and terms](./experiments/links-matter/README.md#real-data-source-citation-and-terms)). See [What we tested and found](./README.md#what-we-tested-and-found). What the library does deliver is graph neural network layers that run and train in the browser.
 
 ## 1. Technical Novelty
 
