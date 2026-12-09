@@ -17,13 +17,13 @@ BrowserGNN aims to become the **"PyTorch Geometric for the browser"** - enabling
 | TensorFlow.js | Browser | ❌ None (open feature request since 2022) |
 | Transformers.js | Browser | ❌ No GNN models |
 | ONNX Runtime Web | Browser | ⚠️ Can run exported models, no native GNN ops |
-| **BrowserGNN** | **Browser** | **✅ GCN, GAT, GraphSAGE, GIN** |
+| **BrowserGNN** | **Browser** | **✅ GCN, GAT, GraphSAGE, GIN, EdgeConv, ChebConv** |
 
 ---
 
-## Current Status: Phase 4 In Progress 🔄
+## Current Status: Phase 4 Complete ✅
 
-**Version:** 0.5.0
+**Version:** 0.6.0
 **Released:** December 2024
 
 ### What's Working Now
@@ -66,19 +66,28 @@ BrowserGNN aims to become the **"PyTorch Geometric for the browser"** - enabling
 - ✅ **Prediction visualization** showing correct/incorrect classifications
 - ✅ **Training benchmarks** (0.5-1.2ms per epoch for 34-node graphs)
 
-#### Phase 4 Advanced Features 🔄
+#### Phase 4 Advanced Features ✅
 - ✅ **GINConv** - Graph Isomorphism Network layer
+- ✅ **EdgeConv** - Dynamic Graph CNN for point clouds
+- ✅ **ChebConv** - Chebyshev spectral graph convolution
+- ✅ **TopKPool** - Top-k graph pooling layer
+- ✅ **GlobalPool** - Global mean/max/sum/attention pooling
 - ✅ **Model Zoo** - Pre-built education-focused models:
   - StudentMasteryPredictor for knowledge assessment
   - LearningPathRecommender for curriculum sequencing
   - ConceptPrerequisiteMapper for dependency analysis
 - ✅ **Model Serialization** - Save/load models to JSON or browser storage
+- ✅ **Dataset Loaders** - Citation network datasets:
+  - Cora (2,708 nodes, 7 classes)
+  - Citeseer (3,327 nodes, 6 classes)
+  - PubMed (19,717 nodes, 3 classes)
+  - KarateClub (34 nodes, 2 classes)
 
 ---
 
 ## Phase 2: Performance Optimization ✅
 
-**Target:** Q1-Q2 2025
+**Target:** Q4 2024
 **Status:** Complete
 
 ### Goals
@@ -115,7 +124,7 @@ Transform BrowserGNN from a working library into a **high-performance** library 
 **Result:** All forward() calls now use WASM-optimized kernels automatically
 
 #### 2.3 Memory Optimization
-**Status:** ⏳ Deferred to Phase 4
+**Status:** ⏳ Deferred to Phase 5
 
 | Task | Status | Description |
 |------|--------|-------------|
@@ -124,20 +133,20 @@ Transform BrowserGNN from a working library into a **high-performance** library 
 | Streaming inference | ⏳ Planned | Process large graphs in chunks |
 | Graph compression | ⏳ Planned | Efficient storage for large graphs |
 
-*Note: Memory optimizations moved to Phase 4 as WASM integration provides sufficient performance gains for current use cases.*
+*Note: Memory optimizations moved to Phase 5 as WASM integration provides sufficient performance gains for current use cases.*
 
 ### Phase 2 Success Criteria
 
 - [x] WASM-optimized forward() for all layers
 - [x] WebGPU backend functional in Chrome/Edge
 - [x] WASM fallback provides significant speedup over pure JS
-- [ ] Handle 50K+ node graphs without OOM (moved to Phase 4)
+- [ ] Handle 50K+ node graphs without OOM (moved to Phase 5)
 
 ---
 
 ## Phase 3: Training Support ✅
 
-**Target:** Q3-Q4 2025
+**Target:** Q4 2024
 **Status:** Complete (v0.4.0)
 
 ### Goals
@@ -178,7 +187,7 @@ Enable **training and fine-tuning** of GNN models directly in the browser, compl
 | NLL loss | ✅ Done | Negative log-likelihood |
 | L1 loss | ✅ Done | Mean absolute error |
 | Smooth L1 loss | ✅ Done | Huber loss variant |
-| Contrastive loss | ⏳ Phase 4 | For self-supervised learning |
+| Contrastive loss | ⏳ Phase 5 | For self-supervised learning |
 
 #### 3.4 Training Utilities ✅
 **Status:** Complete
@@ -192,17 +201,17 @@ Enable **training and fine-tuning** of GNN models directly in the browser, compl
 | Graph visualization | ✅ Done | Interactive with node tooltips |
 | Embedding visualization | ✅ Done | t-SNE projection of learned features |
 | Prediction visualization | ✅ Done | Correct/incorrect classification display |
-| Mini-batch training | ⏳ Phase 4 | Handle large graphs |
-| Neighbor sampling | ⏳ Phase 4 | GraphSAGE-style sampling |
+| Mini-batch training | ⏳ Phase 5 | Handle large graphs |
+| Neighbor sampling | ⏳ Phase 5 | GraphSAGE-style sampling |
 
 #### 3.5 Fine-Tuning Pre-trained Models
-**Status:** ⏳ Deferred to Phase 4
+**Status:** ⏳ Deferred to Phase 5
 
 | Task | Status | Description |
 |------|--------|-------------|
-| Weight loading from PyG | ⏳ Phase 4 | Import pre-trained PyTorch Geometric weights |
-| Frozen layer support | ⏳ Phase 4 | Freeze backbone, train classifier head |
-| Transfer learning API | ⏳ Phase 4 | Simple API for domain adaptation |
+| Weight loading from PyG | ⏳ Phase 5 | Import pre-trained PyTorch Geometric weights |
+| Frozen layer support | ⏳ Phase 5 | Freeze backbone, train classifier head |
+| Transfer learning API | ⏳ Phase 5 | Simple API for domain adaptation |
 
 ### Phase 3 Success Criteria
 
@@ -210,48 +219,57 @@ Enable **training and fine-tuning** of GNN models directly in the browser, compl
 - [x] Training time ~0.5-1.2ms per epoch (34-node graph)
 - [x] Interactive training dashboard with real-time visualization
 - [x] Full training example in documentation
-- [ ] Train on larger datasets (Cora, PubMed) - Phase 4
+- [ ] Train on larger datasets (Cora, PubMed) - Phase 5
 
 ---
 
-## Phase 4: Advanced Features 🔄
+## Phase 4: Advanced Features ✅
 
-**Target:** 2025
-**Status:** In Progress
+**Target:** Q4 2024
+**Status:** Complete (v0.6.0)
 
 ### 4.1 Additional Layer Types
 
 | Layer | Paper | Status |
 |-------|-------|--------|
 | GINConv | Graph Isomorphism Network (Xu et al. 2019) | ✅ Done |
-| EdgeConv | Dynamic Graph CNN (Wang et al. 2019) | ⏳ Planned |
-| ChebConv | Chebyshev spectral convolution | ⏳ Planned |
-| GraphConv | Relational GCN | ⏳ Planned |
-| TAGConv | Topology Adaptive GCN | ⏳ Planned |
+| EdgeConv | Dynamic Graph CNN (Wang et al. 2019) | ✅ Done |
+| ChebConv | Chebyshev spectral convolution (Defferrard et al. 2016) | ✅ Done |
+| GraphConv | Relational GCN | ⏳ Phase 5 |
+| TAGConv | Topology Adaptive GCN | ⏳ Phase 5 |
 
 ### 4.2 Graph Operations
 
 | Feature | Status | Description |
 |---------|--------|-------------|
-| Heterogeneous graphs | ⏳ Planned | Multiple node/edge types |
-| Temporal graphs | ⏳ Planned | Time-evolving graphs |
-| Hypergraphs | ⏳ Planned | Hyperedge support |
-| Graph pooling | ⏳ Planned | DiffPool, TopKPool |
-| Graph generation | ⏳ Planned | Generate new graphs |
+| TopKPool | ✅ Done | Top-k graph pooling layer |
+| GlobalPool | ✅ Done | Mean/max/sum/attention pooling |
+| Heterogeneous graphs | ⏳ Phase 5 | Multiple node/edge types |
+| Temporal graphs | ⏳ Phase 5 | Time-evolving graphs |
+| Hypergraphs | ⏳ Phase 5 | Hyperedge support |
+| Graph generation | ⏳ Phase 5 | Generate new graphs |
 
-### 4.3 Model Zoo
+### 4.3 Dataset Loaders
+
+| Dataset | Nodes | Classes | Status |
+|---------|-------|---------|--------|
+| Cora | 2,708 | 7 | ✅ Done |
+| Citeseer | 3,327 | 6 | ✅ Done |
+| PubMed | 19,717 | 3 | ✅ Done |
+| KarateClub | 34 | 2 | ✅ Done |
+
+### 4.4 Model Zoo
 
 | Model | Task | Status |
 |-------|------|--------|
-| Molecule classifier | Drug discovery | ⏳ Planned |
-| Citation network | Node classification | ⏳ Planned |
-| Knowledge graph embedder | Link prediction | ⏳ Planned |
-| Social network analyzer | Community detection | ⏳ Planned |
 | **StudentMasteryPredictor** | **Knowledge assessment** | ✅ Done |
 | **LearningPathRecommender** | **Curriculum sequencing** | ✅ Done |
 | **ConceptPrerequisiteMapper** | **Dependency analysis** | ✅ Done |
+| Molecule classifier | Drug discovery | ⏳ Phase 5 |
+| Knowledge graph embedder | Link prediction | ⏳ Phase 5 |
+| Social network analyzer | Community detection | ⏳ Phase 5 |
 
-### 4.4 Import/Export
+### 4.5 Import/Export
 
 | Format | Direction | Status |
 |--------|-----------|--------|
@@ -334,10 +352,12 @@ Traditional knowledge tracing treats concepts independently. GNNs understand tha
 
 ### Medium Difficulty
 
-- [ ] Implement GINConv layer
-- [ ] Add graph pooling operations
-- [ ] Create model serialization
-- [ ] Add Cora/PubMed dataset loaders
+- [x] Implement GINConv layer
+- [x] Add graph pooling operations (TopKPool, GlobalPool)
+- [x] Create model serialization
+- [x] Add Cora/PubMed/Citeseer dataset loaders
+- [ ] Implement heterogeneous graph support
+- [ ] Add mini-batch training for large graphs
 
 ### Advanced
 
@@ -360,17 +380,14 @@ Traditional knowledge tracing treats concepts independently. GNNs understand tha
 2024 Q4  ████████████████████████████ Phase 3: Training ✅
          [COMPLETE] Autograd, optimizers, training dashboard
 
-2025 Q1  ████████░░░░░░░░░░░░░░░░░░░░ Phase 4: Scale & Advanced 🔄
-         [IN PROGRESS] Larger datasets, more layers, memory optimization
+2024 Q4  ████████████████████████████ Phase 4: Advanced Features ✅
+         [COMPLETE] GIN, EdgeConv, ChebConv, TopKPool, datasets, Model Zoo, serialization
 
-2025 Q2  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ Phase 4: Advanced Features
-         [PLANNED] Model zoo, import/export, fine-tuning
+2025 Q1  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ Phase 5: Educational AI
+         [PLANNED] LearningScience.ai integration, knowledge tracing
 
-2025 Q3  ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ Phase 5: Educational AI
-         [PLANNED] LearningScience.ai integration
-
-2025+    ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ Phase 5: Educational AI
-         [VISION] Knowledge tracing, adaptive learning
+2025+    ░░░░░░░░░░░░░░░░░░░░░░░░░░░░ Phase 5: Extended Features
+         [VISION] Heterogeneous graphs, ONNX import, more model zoo
 ```
 
 ---

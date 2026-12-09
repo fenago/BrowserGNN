@@ -83,7 +83,10 @@ We conducted extensive research to verify BrowserGNN's novelty:
 | **GATConv** | Graph Attention Network | [Velickovic et al. 2018](https://arxiv.org/abs/1710.10903) | ✅ Ready |
 | **SAGEConv** | GraphSAGE | [Hamilton et al. 2017](https://arxiv.org/abs/1706.02216) | ✅ Ready |
 | **GINConv** | Graph Isomorphism Network | [Xu et al. 2019](https://arxiv.org/abs/1810.00826) | ✅ Ready |
-| EdgeConv | Dynamic Graph CNN | [Wang et al. 2019](https://arxiv.org/abs/1801.07829) | 🔄 Coming Soon |
+| **EdgeConv** | Dynamic Graph CNN | [Wang et al. 2019](https://arxiv.org/abs/1801.07829) | ✅ Ready |
+| **ChebConv** | Chebyshev Spectral Convolution | [Defferrard et al. 2016](https://arxiv.org/abs/1606.09375) | ✅ Ready |
+| **TopKPool** | Top-K Graph Pooling | [Gao & Ji 2019](https://arxiv.org/abs/1905.05178) | ✅ Ready |
+| **GlobalPool** | Global Mean/Max/Sum Pooling | - | ✅ Ready |
 
 ---
 
@@ -680,13 +683,20 @@ const response = await slm.generate(prompt);
 - [ ] Backward passes for the other activations, `Linear` and the Model Zoo models
 - [ ] MSE and NLL losses in the Trainer
 
-### Phase 4: Advanced Features (Current)
+### Phase 4: Advanced Features ✅
 - [x] GINConv layer
+- [x] EdgeConv layer (Dynamic Graph CNN)
+- [x] ChebConv layer (Chebyshev spectral convolution)
+- [x] TopKPool (graph pooling)
+- [x] GlobalPool (mean/max/sum/attention)
 - [x] Model Zoo (education-focused models)
 - [x] Model serialization/deserialization
-- [ ] More layer types (EdgeConv, ChebConv)
+- [x] Dataset loaders (Cora, Citeseer, PubMed, KarateClub)
+
+### Phase 5: Future (Planned)
 - [ ] Heterogeneous graphs
 - [ ] ONNX model import
+- [ ] Pre-trained PyTorch Geometric weights
 
 ---
 

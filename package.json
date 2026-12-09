@@ -1,6 +1,6 @@
 {
   "name": "browser-gnn",
-  "version": "0.5.1",
+  "version": "0.6.0",
   "description": "BrowserGNN by Dr. Lee - One of the First Comprehensive Graph Neural Network Libraries for the Browser",
   "author": "Dr. Lee",
   "license": "MIT",

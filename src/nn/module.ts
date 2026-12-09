@@ -23,6 +23,7 @@ export interface Parameter {
  */
 export abstract class Module {
   protected _training: boolean = true;
+  protected _frozen: boolean = false;
   protected _parameters: Map<string, Parameter> = new Map();
   protected _modules: Map<string, Module> = new Map();
   protected _buffers: Map<string, Tensor> = new Map();
@@ -31,8 +32,9 @@ export abstract class Module {
 
   /**
    * Forward pass - must be implemented by subclasses
+   * Signature is flexible to support different layer types (standard, hetero, etc.)
    */
-  abstract forward(input: Tensor | GraphData): Tensor | GraphData | Promise<Tensor | GraphData>;
+  abstract forward(...args: unknown[]): unknown;
 
   /**
    * Register a parameter
@@ -138,6 +140,120 @@ export abstract class Module {
   }
 
   /**
+   * Check if module is frozen
+   */
+  get frozen(): boolean {
+    return this._frozen;
+  }
+
+  /**
+   * Freeze all parameters in this module and submodules
+   * Frozen parameters will not be updated during training
+   */
+  freeze(): this {
+    this._frozen = true;
+    // Set all parameters to not require gradients
+    for (const param of this._parameters.values()) {
+      param.requiresGrad = false;
+    }
+    // Recursively freeze submodules
+    for (const module of this._modules.values()) {
+      module.freeze();
+    }
+    return this;
+  }
+
+  /**
+   * Unfreeze all parameters in this module and submodules
+   */
+  unfreeze(): this {
+    this._frozen = false;
+    // Set all parameters to require gradients
+    for (const param of this._parameters.values()) {
+      param.requiresGrad = true;
+    }
+    // Recursively unfreeze submodules
+    for (const module of this._modules.values()) {
+      module.unfreeze();
+    }
+    return this;
+  }
+
+  /**
+   * Freeze specific layers by name pattern
+   * @param pattern Regular expression or string pattern to match layer names
+   */
+  freezeByName(pattern: string | RegExp): this {
+    const regex = typeof pattern === 'string' ? new RegExp(pattern) : pattern;
+
+    for (const [name, param] of this._parameters) {
+      if (regex.test(name)) {
+        param.requiresGrad = false;
+      }
+    }
+
+    for (const [name, module] of this._modules) {
+      if (regex.test(name)) {
+        module.freeze();
+      } else {
+        module.freezeByName(pattern);
+      }
+    }
+
+    return this;
+  }
+
+  /**
+   * Unfreeze specific layers by name pattern
+   * @param pattern Regular expression or string pattern to match layer names
+   */
+  unfreezeByName(pattern: string | RegExp): this {
+    const regex = typeof pattern === 'string' ? new RegExp(pattern) : pattern;
+
+    for (const [name, param] of this._parameters) {
+      if (regex.test(name)) {
+        param.requiresGrad = true;
+      }
+    }
+
+    for (const [name, module] of this._modules) {
+      if (regex.test(name)) {
+        module.unfreeze();
+      } else {
+        module.unfreezeByName(pattern);
+      }
+    }
+
+    return this;
+  }
+
+  /**
+   * Get trainable parameters only (excludes frozen parameters)
+   */
+  trainableParameters(): Parameter[] {
+    const params: Parameter[] = [];
+
+    for (const param of this._parameters.values()) {
+      if (param.requiresGrad) {
+        params.push(param);
+      }
+    }
+
+    for (const module of this._modules.values()) {
+      params.push(...module.trainableParameters());
+    }
+
+    return params;
+  }
+
+  /**
+   * Count trainable parameters only
+   */
+  numTrainableParameters(): number {
+    return this.trainableParameters().reduce((sum, p) => sum + p.tensor.size, 0);
+  }
+
+  /**
    * Count total parameters
    */
   numParameters(): number {
@@ -149,15 +265,19 @@ export abstract class Module {
    */
   summary(): string {
     const lines: string[] = [];
-    lines.push(`${this.constructor.name}`);
-    lines.push(`  Parameters: ${this.numParameters().toLocaleString()}`);
+    const frozenStatus = this._frozen ? ' (frozen)' : '';
+    lines.push(`${this.constructor.name}${frozenStatus}`);
+    lines.push(`  Total parameters: ${this.numParameters().toLocaleString()}`);
+    lines.push(`  Trainable parameters: ${this.numTrainableParameters().toLocaleString()}`);
 
     for (const [name, param] of this._parameters) {
-      lines.push(`  ${name}: [${param.tensor.shape.join(', ')}]`);
+      const trainable = param.requiresGrad ? '' : ' (frozen)';
+      lines.push(`  ${name}: [${param.tensor.shape.join(', ')}]${trainable}`);
     }
 
     for (const [name, module] of this._modules) {
-      lines.push(`  ${name}: ${module.constructor.name}`);
+      const moduleFrozen = module.frozen ? ' (frozen)' : '';
+      lines.push(`  ${name}: ${module.constructor.name}${moduleFrozen}`);
     }
 
     return lines.join('\n');
@@ -177,13 +297,13 @@ export class Sequential extends Module {
   }
 
   async forward(input: Tensor | GraphData): Promise<Tensor | GraphData> {
-    let output: Tensor | GraphData = input;
+    let output: unknown = input;
 
     for (const module of this.modules) {
       output = await module.forward(output);
     }
 
-    return output;
+    return output as Tensor | GraphData;
   }
 
   /**

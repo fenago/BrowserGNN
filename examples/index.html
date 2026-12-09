@@ -357,6 +357,7 @@
     <a href="https://github.com/fenago/BrowserGNN" target="_blank" style="color: #00d9ff; margin: 0 15px; text-decoration: none;">GitHub</a>
     <a href="https://browsergnn.com" target="_blank" style="color: #00d9ff; margin: 0 15px; text-decoration: none;">Live Demo</a>
     <a href="training-dashboard.html" style="background: linear-gradient(135deg, #ff6b6b 0%, #feca57 100%); color: #1a1a2e; padding: 8px 16px; border-radius: 20px; margin: 0 15px; text-decoration: none; font-weight: 600;">Training Dashboard</a>
+    <a href="features-explorer.html" style="background: linear-gradient(135deg, #00d9ff 0%, #8b5cf6 100%); color: #1a1a2e; padding: 8px 16px; border-radius: 20px; margin: 0 15px; text-decoration: none; font-weight: 600;">Features Explorer</a>
   </div>
 
   <a href="what-is-browsergnn.html" style="display:block; text-decoration:none; background: rgba(0, 217, 255, 0.10); border: 1px solid #00d9ff; border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; color: #eee;">
@@ -430,6 +431,12 @@
         <h3 style="color: #8b5cf6;">Training Benchmark</h3>
         <p>Measure forward pass, backward pass, and optimizer step performance for GNN training.</p>
         <span class="badge" style="background: rgba(139, 92, 246, 0.2); color: #8b5cf6;">NEW! Phase 3</span>
+      </div>
+
+      <div class="demo-button" onclick="runPhase4Benchmark()" id="btn-phase4-bench" style="border-color: rgba(255, 107, 107, 0.5); background: rgba(255, 107, 107, 0.05);">
+        <h3 style="color: #ff6b6b;">Phase 4 Benchmark</h3>
+        <p>Test new GNN layers (GIN, EdgeConv, ChebConv), graph generation, and advanced features.</p>
+        <span class="badge" style="background: rgba(255, 107, 107, 0.2); color: #ff6b6b;">NEW! Phase 4</span>
       </div>
     </div>
   </div>
@@ -592,6 +599,32 @@ based on their features AND their connections to other nodes.</span>
       Variable,
       Adam,
       crossEntropyLoss,
+      // Phase 4 imports
+      GINConv,
+      EdgeConv,
+      ChebConv,
+      GraphConv,
+      TAGConv,
+      // Graph types
+      HeteroGraphData,
+      createHeteroGraph,
+      TemporalGraphData,
+      createTemporalGraph,
+      HypergraphData,
+      createHypergraph,
+      // Graph generation
+      erdosRenyi,
+      barabasiAlbert,
+      wattsStrogatz,
+      stochasticBlockModel,
+      // Advanced features
+      NeighborSampler,
+      MemoryPool,
+      LazyTensor,
+      lazy,
+      GraphCompressor,
+      compressGraph,
+      Linear,
     } from '../src/index.ts';
 
     let initialized = false;
@@ -2346,6 +2379,328 @@ based on their features AND their connections to other nodes.</span>
           <strong>Phase 3 enables:</strong> Full training loop, loss functions, and optimizers!
         </p>
       `;
+    };
+
+    // ============================================================
+    // PHASE 4 BENCHMARK: Advanced Features Performance
+    // ============================================================
+
+    window.runPhase4Benchmark = async function() {
+      if (!initialized) {
+        log('Please wait for initialization...', 'error');
+        return;
+      }
+
+      const btn = document.getElementById('btn-phase4-bench');
+      btn.style.opacity = '0.5';
+      btn.style.pointerEvents = 'none';
+
+      log('========================================', '');
+      log('PHASE 4 BENCHMARK: Advanced Features', 'info');
+      log('========================================', '');
+
+      const results = [];
+      const numNodes = 200;
+      const numEdges = 600;
+      const inFeatures = 32;
+      const hiddenFeatures = 64;
+
+      // Create a test graph
+      const graph = randomGraph(numNodes, numEdges, inFeatures);
+      log(`Graph: ${numNodes} nodes, ${numEdges} edges, ${inFeatures} features`, '');
+
+      // ============== NEW GNN LAYERS ==============
+      log('', '');
+      log('--- NEW GNN LAYERS ---', 'info');
+
+      // GIN Layer
+      try {
+        const mlp = new Sequential([
+          new Linear(inFeatures, hiddenFeatures),
+          new ReLU(),
+          new Linear(hiddenFeatures, hiddenFeatures),
+        ]);
+        const ginLayer = new GINConv({ nn: mlp, eps: 0 });
+
+        const start = performance.now();
+        const iterations = 10;
+        for (let i = 0; i < iterations; i++) {
+          ginLayer.forward(graph.x, graph.edgeIndex);
+        }
+        const ginTime = (performance.now() - start) / iterations;
+        results.push({ name: 'GINConv', time: ginTime });
+        log(`GINConv: ${ginTime.toFixed(2)}ms`, 'success');
+      } catch (e) {
+        log(`GINConv: Error - ${e.message}`, 'error');
+      }
+
+      // EdgeConv Layer
+      try {
+        const edgeConv = new EdgeConv({
+          inChannels: inFeatures,
+          outChannels: hiddenFeatures,
+        });
+
+        const start = performance.now();
+        const iterations = 10;
+        for (let i = 0; i < iterations; i++) {
+          edgeConv.forward(graph.x, graph.edgeIndex);
+        }
+        const edgeTime = (performance.now() - start) / iterations;
+        results.push({ name: 'EdgeConv', time: edgeTime });
+        log(`EdgeConv: ${edgeTime.toFixed(2)}ms`, 'success');
+      } catch (e) {
+        log(`EdgeConv: Error - ${e.message}`, 'error');
+      }
+
+      // ChebConv Layer
+      try {
+        const chebConv = new ChebConv({
+          inChannels: inFeatures,
+          outChannels: hiddenFeatures,
+          K: 3,
+        });
+
+        const start = performance.now();
+        const iterations = 10;
+        for (let i = 0; i < iterations; i++) {
+          chebConv.forward(graph.x, graph.edgeIndex, numNodes);
+        }
+        const chebTime = (performance.now() - start) / iterations;
+        results.push({ name: 'ChebConv (K=3)', time: chebTime });
+        log(`ChebConv (K=3): ${chebTime.toFixed(2)}ms`, 'success');
+      } catch (e) {
+        log(`ChebConv: Error - ${e.message}`, 'error');
+      }
+
+      // GraphConv Layer
+      try {
+        const graphConv = new GraphConv({
+          inChannels: inFeatures,
+          outChannels: hiddenFeatures,
+        });
+
+        const start = performance.now();
+        const iterations = 10;
+        for (let i = 0; i < iterations; i++) {
+          graphConv.forward(graph.x, graph.edgeIndex);
+        }
+        const graphConvTime = (performance.now() - start) / iterations;
+        results.push({ name: 'GraphConv', time: graphConvTime });
+        log(`GraphConv: ${graphConvTime.toFixed(2)}ms`, 'success');
+      } catch (e) {
+        log(`GraphConv: Error - ${e.message}`, 'error');
+      }
+
+      // TAGConv Layer
+      try {
+        const tagConv = new TAGConv({
+          inChannels: inFeatures,
+          outChannels: hiddenFeatures,
+          K: 3,
+        });
+
+        const start = performance.now();
+        const iterations = 10;
+        for (let i = 0; i < iterations; i++) {
+          tagConv.forward(graph.x, graph.edgeIndex);
+        }
+        const tagTime = (performance.now() - start) / iterations;
+        results.push({ name: 'TAGConv (K=3)', time: tagTime });
+        log(`TAGConv (K=3): ${tagTime.toFixed(2)}ms`, 'success');
+      } catch (e) {
+        log(`TAGConv: Error - ${e.message}`, 'error');
+      }
+
+      // ============== GRAPH GENERATION ==============
+      log('', '');
+      log('--- GRAPH GENERATION ---', 'info');
+
+      // Erdos-Renyi
+      try {
+        const start = performance.now();
+        const erGraph = erdosRenyi({ numNodes: 500, probability: 0.02 });
+        const erTime = performance.now() - start;
+        results.push({ name: 'Erdos-Renyi (500)', time: erTime });
+        log(`Erdos-Renyi (500 nodes, p=0.02): ${erTime.toFixed(2)}ms - ${erGraph.numEdges} edges`, 'success');
+      } catch (e) {
+        log(`Erdos-Renyi: Error - ${e.message}`, 'error');
+      }
+
+      // Barabasi-Albert
+      try {
+        const start = performance.now();
+        const baGraph = barabasiAlbert({ numNodes: 500, numEdgesPerNode: 3 });
+        const baTime = performance.now() - start;
+        results.push({ name: 'Barabasi-Albert (500)', time: baTime });
+        log(`Barabasi-Albert (500 nodes, m=3): ${baTime.toFixed(2)}ms - ${baGraph.numEdges} edges`, 'success');
+      } catch (e) {
+        log(`Barabasi-Albert: Error - ${e.message}`, 'error');
+      }
+
+      // Watts-Strogatz
+      try {
+        const start = performance.now();
+        const wsGraph = wattsStrogatz({ numNodes: 500, k: 4, beta: 0.3 });
+        const wsTime = performance.now() - start;
+        results.push({ name: 'Watts-Strogatz (500)', time: wsTime });
+        log(`Watts-Strogatz (500 nodes, k=4, beta=0.3): ${wsTime.toFixed(2)}ms - ${wsGraph.numEdges} edges`, 'success');
+      } catch (e) {
+        log(`Watts-Strogatz: Error - ${e.message}`, 'error');
+      }
+
+      // Stochastic Block Model
+      try {
+        const start = performance.now();
+        const sbmGraph = stochasticBlockModel({
+          blockSizes: [100, 100, 100],
+          edgeProbabilities: [
+            [0.3, 0.01, 0.01],
+            [0.01, 0.3, 0.01],
+            [0.01, 0.01, 0.3],
+          ],
+        });
+        const sbmTime = performance.now() - start;
+        results.push({ name: 'SBM (300)', time: sbmTime });
+        log(`SBM (3 blocks of 100): ${sbmTime.toFixed(2)}ms - ${sbmGraph.numEdges} edges`, 'success');
+      } catch (e) {
+        log(`SBM: Error - ${e.message}`, 'error');
+      }
+
+      // ============== ADVANCED FEATURES ==============
+      log('', '');
+      log('--- ADVANCED FEATURES ---', 'info');
+
+      // Memory Pool
+      try {
+        const pool = new MemoryPool({ maxSize: 1024 * 1024 });
+        const start = performance.now();
+        const allocations = [];
+        for (let i = 0; i < 100; i++) {
+          allocations.push(pool.acquire(Float32Array, 1000));
+        }
+        for (const alloc of allocations) {
+          pool.release(alloc);
+        }
+        const poolTime = performance.now() - start;
+        results.push({ name: 'Memory Pool (100 allocs)', time: poolTime });
+        log(`Memory Pool (100 alloc/release): ${poolTime.toFixed(2)}ms`, 'success');
+      } catch (e) {
+        log(`Memory Pool: Error - ${e.message}`, 'error');
+      }
+
+      // Lazy Evaluation
+      try {
+        const data = new Float32Array(10000).fill(1);
+        const tensor = new Tensor(data, [100, 100]);
+
+        const start = performance.now();
+        const lazyA = lazy(tensor);
+        const lazyB = lazyA.mul(2);
+        const lazyC = lazyB.add(1);
+        const lazyD = lazyC.relu();
+        const result = lazyD.materialize();
+        const lazyTime = performance.now() - start;
+        results.push({ name: 'Lazy Evaluation (chain)', time: lazyTime });
+        log(`Lazy Evaluation (mul->add->relu): ${lazyTime.toFixed(2)}ms`, 'success');
+      } catch (e) {
+        log(`Lazy Evaluation: Error - ${e.message}`, 'error');
+      }
+
+      // Graph Compression
+      try {
+        const largeGraph = randomGraph(500, 2000, 64);
+
+        const start = performance.now();
+        const compressed = compressGraph(largeGraph, { quantizeBits: 8 });
+        const compressTime = performance.now() - start;
+
+        const originalSize = largeGraph.x.data.length * 4;
+        const ratio = compressed.compressionRatio || (originalSize / (compressed.compressedSize || originalSize));
+        results.push({ name: 'Graph Compression', time: compressTime });
+        log(`Graph Compression (500 nodes): ${compressTime.toFixed(2)}ms, ratio: ${ratio.toFixed(2)}x`, 'success');
+      } catch (e) {
+        log(`Graph Compression: Error - ${e.message}`, 'error');
+      }
+
+      // Neighbor Sampling
+      try {
+        const sampler = new NeighborSampler({
+          edgeIndex: graph.edgeIndex,
+          numNodes: graph.numNodes,
+          fanouts: [10, 5],
+        });
+
+        const seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
+        const start = performance.now();
+        const iterations = 10;
+        for (let i = 0; i < iterations; i++) {
+          sampler.sample(seeds);
+        }
+        const sampleTime = (performance.now() - start) / iterations;
+        results.push({ name: 'Neighbor Sampling', time: sampleTime });
+        log(`Neighbor Sampling (10 seeds, [10,5]): ${sampleTime.toFixed(2)}ms`, 'success');
+      } catch (e) {
+        log(`Neighbor Sampling: Error - ${e.message}`, 'error');
+      }
+
+      // ============== SUMMARY ==============
+      log('', '');
+      log('========================================', '');
+      log('PHASE 4 BENCHMARK SUMMARY', 'info');
+      log('========================================', '');
+
+      // Calculate stats
+      const layerResults = results.filter(r => ['GINConv', 'EdgeConv', 'ChebConv (K=3)', 'GraphConv', 'TAGConv (K=3)'].includes(r.name));
+      const genResults = results.filter(r => r.name.includes('Erdos') || r.name.includes('Barabasi') || r.name.includes('Watts') || r.name.includes('SBM'));
+      const advResults = results.filter(r => r.name.includes('Memory') || r.name.includes('Lazy') || r.name.includes('Compression') || r.name.includes('Sampling'));
+
+      if (layerResults.length > 0) {
+        const avgLayer = layerResults.reduce((sum, r) => sum + r.time, 0) / layerResults.length;
+        log(`Avg Layer Time: ${avgLayer.toFixed(2)}ms`, 'success');
+      }
+      if (genResults.length > 0) {
+        const avgGen = genResults.reduce((sum, r) => sum + r.time, 0) / genResults.length;
+        log(`Avg Graph Gen Time: ${avgGen.toFixed(2)}ms`, 'success');
+      }
+      if (advResults.length > 0) {
+        const avgAdv = advResults.reduce((sum, r) => sum + r.time, 0) / advResults.length;
+        log(`Avg Advanced Feature Time: ${avgAdv.toFixed(2)}ms`, 'success');
+      }
+
+      // Display results in UI
+      document.getElementById('graph-info').innerHTML = `
+        <h4>Phase 4 Benchmark Results</h4>
+        <p>Tested ${results.length} Phase 4 features on a ${numNodes}-node graph.</p>
+
+        <div style="margin: 15px 0;">
+          <strong style="color: #ff6b6b;">New GNN Layers:</strong>
+          <ul>
+            ${layerResults.map(r => `<li>${r.name}: <strong>${r.time.toFixed(2)}ms</strong></li>`).join('')}
+          </ul>
+        </div>
+
+        <div style="margin: 15px 0;">
+          <strong style="color: #feca57;">Graph Generation (500 nodes):</strong>
+          <ul>
+            ${genResults.map(r => `<li>${r.name}: <strong>${r.time.toFixed(2)}ms</strong></li>`).join('')}
+          </ul>
+        </div>
+
+        <div style="margin: 15px 0;">
+          <strong style="color: #00d9ff;">Advanced Features:</strong>
+          <ul>
+            ${advResults.map(r => `<li>${r.name}: <strong>${r.time.toFixed(2)}ms</strong></li>`).join('')}
+          </ul>
+        </div>
+
+        <p style="margin-top: 15px; color: #ff6b6b;">
+          <strong>Phase 4 features:</strong> New GNN layers, graph generators, memory pooling, lazy evaluation, compression, and sampling!
+        </p>
+      `;
+
+      btn.style.opacity = '1';
+      btn.style.pointerEvents = 'auto';
     };
 
     // Initialize on load

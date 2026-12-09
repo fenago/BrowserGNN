@@ -8,7 +8,7 @@
  */
 
 // Version
-export const VERSION = '0.5.0';
+export const VERSION = '0.6.0';
 export const AUTHOR = 'Dr. Lee';
 
 // Core data structures
@@ -36,6 +36,100 @@ export {
   GPUTensor,
   isGPUAvailable,
   getGPUStats,
+  // Mini-batch training and sampling
+  NeighborSampler,
+  MiniBatchLoader,
+  ClusterSampler,
+  subgraphToGraphData,
+  type NeighborSamplerConfig,
+  type MiniBatchConfig,
+  type SampledSubgraph,
+  // Memory management
+  MemoryPool,
+  getGlobalPool,
+  resetGlobalPool,
+  acquireBuffer,
+  releaseBuffer,
+  type MemoryPoolConfig,
+  type PooledTypedArray,
+  // Lazy evaluation
+  LazyTensor,
+  lazy,
+  materializeAll,
+  type LazyNode,
+  type LazyOpType,
+  type LazyConfig,
+  type LazyStats,
+  // Streaming inference
+  StreamingInference,
+  createStreamingInference,
+  streamProcess,
+  type StreamingConfig,
+  type StreamingChunkResult,
+  type StreamingResult,
+  type NodeEvent,
+  // Graph compression
+  GraphCompressor,
+  compressGraph,
+  quantizeGraphFeatures,
+  graphToBinary,
+  binaryToGraph,
+  type CompressionConfig,
+  type CompressionResult,
+  type CompressionStats,
+  type QuantizedTensor,
+  type DeltaEncodedGraph,
+  type BinaryGraph,
+  // Heterogeneous graphs
+  HeteroGraphData,
+  edgeTypeToStr,
+  strToEdgeType,
+  createHeteroGraph,
+  createBipartiteGraph,
+  mergeHeteroGraphs,
+  type NodeType,
+  type EdgeType,
+  type EdgeTypeStr,
+  type NodeStore,
+  type EdgeStore,
+  type HeteroGraphConfig,
+  // Temporal graphs
+  TemporalGraphData,
+  createTemporalGraph,
+  randomTemporalGraph,
+  type TemporalEdge,
+  type TemporalNodeEvent,
+  type TemporalGraphConfig,
+  type TemporalSnapshot,
+  type TemporalNeighborhood,
+  // Hypergraphs
+  HypergraphData,
+  createHypergraph,
+  randomHypergraph,
+  randomKUniformHypergraph,
+  type Hyperedge,
+  type HypergraphConfig,
+  type IncidenceMatrix,
+  // Graph generation
+  GraphGenerator,
+  erdosRenyi,
+  barabasiAlbert,
+  wattsStrogatz,
+  stochasticBlockModel,
+  latticeGraph,
+  treeGraph,
+  completeGraph,
+  cycleGraph,
+  bipartiteGraph,
+  type ErdosRenyiConfig,
+  type BarabasiAlbertConfig,
+  type WattsStrogatzConfig,
+  type StochasticBlockModelConfig,
+  type LatticeGraphConfig,
+  type TreeConfig,
+  type CompleteGraphConfig,
+  type CycleGraphConfig,
+  type BipartiteGraphConfig,
 } from './core';
 
 // Neural network primitives
@@ -70,7 +164,53 @@ export {
   type SAGEAggregator,
   GINConv,
   type GINConvConfig,
+  EdgeConv,
+  type EdgeConvConfig,
+  ChebConv,
+  type ChebConvConfig,
+  GraphConv,
+  type GraphConvConfig,
+  TAGConv,
+  type TAGConvConfig,
+  TopKPool,
+  type TopKPoolConfig,
+  type PoolingResult,
+  GlobalPool,
+  // Heterogeneous GNN layers
+  HeteroConv,
+  type HeteroConvConfig,
+  HeteroLinear,
+  type HeteroLinearConfig,
+  RGCNConv,
+  type RGCNConfig,
+  // Temporal GNN layers
+  TGAT,
+  type TGATConfig,
+  TGNMemory,
+  type TGNMemoryConfig,
+  TGN,
+  type TGNConfig,
+  // Hypergraph GNN layers
+  HGNNConv,
+  type HGNNConvConfig,
+  HyperGCN,
+  type HyperGCNConfig,
+  AllSetConv,
+  type AllSetConfig,
+  UniGNNConv,
+  type UniGNNConfig,
 } from './layers';
+
+// Dataset loaders
+export {
+  Planetoid,
+  CoraDataset,
+  CiteseerDataset,
+  PubMedDataset,
+  KarateClub,
+  type DatasetInfo,
+  type CitationNetworkData,
+} from './datasets';
 
 // Backend management
 export {
@@ -108,6 +248,9 @@ export {
   nllLoss,
   l1Loss,
   smoothL1Loss,
+  contrastiveLoss,
+  tripletMarginLoss,
+  infoNCELoss,
   // Optimizers
   Optimizer,
   SGD,
@@ -146,6 +289,31 @@ export {
   type SerializedModel,
   type SerializedParameter,
   type StateDict,
+  // Transfer Learning
+  prepareForTransfer,
+  unfreezeLayer,
+  replaceHead,
+  extractFeatures,
+  FeatureExtractor,
+  computeDomainSimilarity,
+  computeMMD,
+  Adapter,
+  loadPretrainedWeights,
+  type TransferConfig,
+  type DomainAdaptationConfig,
+  type FineTuneResult,
+  // PyTorch Geometric Weight Loading
+  PyGLoader,
+  loadPyGWeights,
+  loadPyGWeightsFromSafeTensors,
+  exportToPyGFormat,
+  loadFromONNX,
+  verifyWeights,
+  DEFAULT_PYG_MAPPINGS,
+  type PyGLayerMapping,
+  type PyGLoaderConfig,
+  type PyGLoadResult,
+  type ParsedStateDict,
 } from './utils';
 
 // Model Zoo - Pre-built models for common tasks

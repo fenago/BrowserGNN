@@ -225,11 +225,12 @@ model.eval();
 
 ### Does BrowserGNN use WebGPU?
 
-**Architecture is WebGPU-ready**, but full WebGPU compute shader implementation is in progress (Phase 2 of our roadmap). Currently:
+**Yes!** Full WebGPU compute shader implementation is complete (Phase 2). Currently:
 
 - ✅ Detection of WebGPU availability
-- ✅ Fallback to optimized JavaScript/WASM
-- 🔄 WebGPU compute shaders (coming soon)
+- ✅ WebGPU compute shaders for GPU-accelerated inference
+- ✅ WASM-optimized fallback for browsers without WebGPU
+- ✅ Automatic backend selection
 
 Check your backend:
 ```typescript

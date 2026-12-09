@@ -11,6 +11,9 @@ export {
   nllLoss,
   l1Loss,
   smoothL1Loss,
+  contrastiveLoss,
+  tripletMarginLoss,
+  infoNCELoss,
 } from './loss';
 export {
   Optimizer,

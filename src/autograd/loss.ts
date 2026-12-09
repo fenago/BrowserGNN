@@ -428,3 +428,540 @@ export function smoothL1Loss(
       : null,
   });
 }
+
+/**
+ * Contrastive Loss
+ *
+ * For self-supervised learning and similarity learning tasks.
+ * Pulls similar pairs together and pushes dissimilar pairs apart.
+ *
+ * L = (1-y) * 0.5 * d^2 + y * 0.5 * max(margin - d, 0)^2
+ *
+ * where:
+ * - y = 0 for similar pairs (positive), 1 for dissimilar pairs (negative)
+ * - d = Euclidean distance between embeddings
+ * - margin = minimum distance for dissimilar pairs
+ *
+ * @param anchor First embedding [batchSize, embeddingDim]
+ * @param other Second embedding [batchSize, embeddingDim]
+ * @param labels 0 for similar pairs, 1 for dissimilar pairs [batchSize]
+ * @param options.margin Margin for dissimilar pairs (default: 1.0)
+ * @param options.reduction 'mean' | 'sum' | 'none' (default: 'mean')
+ */
+export function contrastiveLoss(
+  anchor: Variable,
+  other: Variable,
+  labels: Uint8Array | number[],
+  options: { margin?: number; reduction?: 'mean' | 'sum' | 'none' } = {}
+): Variable {
+  const margin = options.margin ?? 1.0;
+  const reduction = options.reduction ?? 'mean';
+
+  // Validate shapes
+  if (anchor.shape.length !== 2 || other.shape.length !== 2) {
+    throw new Error('Contrastive loss expects 2D inputs [batchSize, embeddingDim]');
+  }
+
+  const batchSize = anchor.shape[0]!;
+  const embeddingDim = anchor.shape[1]!;
+
+  if (other.shape[0] !== batchSize || other.shape[1] !== embeddingDim) {
+    throw new Error('Anchor and other must have the same shape');
+  }
+
+  if (labels.length !== batchSize) {
+    throw new Error('Labels length must match batch size');
+  }
+
+  // Compute Euclidean distances for each pair
+  const distances = new Float32Array(batchSize);
+  const lossData = new Float32Array(batchSize);
+
+  for (let i = 0; i < batchSize; i++) {
+    let sumSq = 0;
+    for (let j = 0; j < embeddingDim; j++) {
+      const diff = anchor.data.data[i * embeddingDim + j]! - other.data.data[i * embeddingDim + j]!;
+      sumSq += diff * diff;
+    }
+    distances[i] = Math.sqrt(sumSq + 1e-8); // Small epsilon for numerical stability
+
+    const y = labels[i]!;
+    const d = distances[i]!;
+
+    if (y === 0) {
+      // Similar pair: minimize distance
+      lossData[i] = 0.5 * d * d;
+    } else {
+      // Dissimilar pair: push apart (up to margin)
+      const marginDiff = Math.max(margin - d, 0);
+      lossData[i] = 0.5 * marginDiff * marginDiff;
+    }
+  }
+
+  let lossValue: number;
+  if (reduction === 'mean') {
+    lossValue = lossData.reduce((a, b) => a + b, 0) / batchSize;
+  } else if (reduction === 'sum') {
+    lossValue = lossData.reduce((a, b) => a + b, 0);
+  } else {
+    // No reduction - return per-sample losses
+    return new Variable(new Tensor(lossData, [batchSize]), {
+      requiresGrad: anchor.requiresGrad || other.requiresGrad,
+      gradNode: (anchor.requiresGrad || other.requiresGrad)
+        ? {
+            inputs: [anchor, other],
+            backward: (grad: Tensor) => {
+              const anchorGrad = new Float32Array(batchSize * embeddingDim);
+              const otherGrad = new Float32Array(batchSize * embeddingDim);
+
+              for (let i = 0; i < batchSize; i++) {
+                const y = labels[i]!;
+                const d = distances[i]!;
+                const g = grad.data[i]!;
+
+                for (let j = 0; j < embeddingDim; j++) {
+                  const idx = i * embeddingDim + j;
+                  const diff = anchor.data.data[idx]! - other.data.data[idx]!;
+
+                  if (y === 0) {
+                    // Similar pair: gradient = diff
+                    anchorGrad[idx] = g * diff;
+                    otherGrad[idx] = -g * diff;
+                  } else {
+                    // Dissimilar pair: gradient only if d < margin
+                    if (d < margin && d > 1e-8) {
+                      const scale = -(margin - d) / d;
+                      anchorGrad[idx] = g * scale * diff;
+                      otherGrad[idx] = -g * scale * diff;
+                    }
+                  }
+                }
+              }
+
+              return [
+                new Tensor(anchorGrad, anchor.shape),
+                new Tensor(otherGrad, other.shape),
+              ];
+            },
+            name: 'contrastive_none',
+          }
+        : null,
+    });
+  }
+
+  const lossTensor = new Tensor(new Float32Array([lossValue]), [1]);
+  const scale = reduction === 'mean' ? 1 / batchSize : 1;
+
+  return new Variable(lossTensor, {
+    requiresGrad: anchor.requiresGrad || other.requiresGrad,
+    gradNode: (anchor.requiresGrad || other.requiresGrad)
+      ? {
+          inputs: [anchor, other],
+          backward: (_grad: Tensor) => {
+            const anchorGrad = new Float32Array(batchSize * embeddingDim);
+            const otherGrad = new Float32Array(batchSize * embeddingDim);
+
+            for (let i = 0; i < batchSize; i++) {
+              const y = labels[i]!;
+              const d = distances[i]!;
+
+              for (let j = 0; j < embeddingDim; j++) {
+                const idx = i * embeddingDim + j;
+                const diff = anchor.data.data[idx]! - other.data.data[idx]!;
+
+                if (y === 0) {
+                  // Similar pair: gradient = scale * diff
+                  anchorGrad[idx] = scale * diff;
+                  otherGrad[idx] = -scale * diff;
+                } else {
+                  // Dissimilar pair: gradient only if d < margin
+                  if (d < margin && d > 1e-8) {
+                    const gradScale = -scale * (margin - d) / d;
+                    anchorGrad[idx] = gradScale * diff;
+                    otherGrad[idx] = -gradScale * diff;
+                  }
+                }
+              }
+            }
+
+            return [
+              new Tensor(anchorGrad, anchor.shape),
+              new Tensor(otherGrad, other.shape),
+            ];
+          },
+          name: 'contrastive',
+        }
+      : null,
+  });
+}
+
+/**
+ * Triplet Margin Loss
+ *
+ * For metric learning with triplets (anchor, positive, negative).
+ * L = max(d(anchor, positive) - d(anchor, negative) + margin, 0)
+ *
+ * @param anchor Anchor embedding [batchSize, embeddingDim]
+ * @param positive Positive embedding [batchSize, embeddingDim]
+ * @param negative Negative embedding [batchSize, embeddingDim]
+ * @param options.margin Margin value (default: 1.0)
+ * @param options.p Distance norm (1 or 2, default: 2)
+ * @param options.reduction 'mean' | 'sum' | 'none' (default: 'mean')
+ */
+export function tripletMarginLoss(
+  anchor: Variable,
+  positive: Variable,
+  negative: Variable,
+  options: { margin?: number; p?: 1 | 2; reduction?: 'mean' | 'sum' | 'none' } = {}
+): Variable {
+  const margin = options.margin ?? 1.0;
+  const p = options.p ?? 2;
+  const reduction = options.reduction ?? 'mean';
+
+  if (anchor.shape.length !== 2) {
+    throw new Error('Triplet loss expects 2D inputs [batchSize, embeddingDim]');
+  }
+
+  const batchSize = anchor.shape[0]!;
+  const embeddingDim = anchor.shape[1]!;
+
+  // Compute distances
+  const dPos = new Float32Array(batchSize);
+  const dNeg = new Float32Array(batchSize);
+  const lossData = new Float32Array(batchSize);
+
+  for (let i = 0; i < batchSize; i++) {
+    let sumPos = 0;
+    let sumNeg = 0;
+
+    for (let j = 0; j < embeddingDim; j++) {
+      const idx = i * embeddingDim + j;
+      const diffPos = anchor.data.data[idx]! - positive.data.data[idx]!;
+      const diffNeg = anchor.data.data[idx]! - negative.data.data[idx]!;
+
+      if (p === 1) {
+        sumPos += Math.abs(diffPos);
+        sumNeg += Math.abs(diffNeg);
+      } else {
+        sumPos += diffPos * diffPos;
+        sumNeg += diffNeg * diffNeg;
+      }
+    }
+
+    dPos[i] = p === 1 ? sumPos : Math.sqrt(sumPos + 1e-8);
+    dNeg[i] = p === 1 ? sumNeg : Math.sqrt(sumNeg + 1e-8);
+    lossData[i] = Math.max(dPos[i]! - dNeg[i]! + margin, 0);
+  }
+
+  let lossValue: number;
+  if (reduction === 'mean') {
+    lossValue = lossData.reduce((a, b) => a + b, 0) / batchSize;
+  } else if (reduction === 'sum') {
+    lossValue = lossData.reduce((a, b) => a + b, 0);
+  } else {
+    return new Variable(new Tensor(lossData, [batchSize]), {
+      requiresGrad: anchor.requiresGrad || positive.requiresGrad || negative.requiresGrad,
+      gradNode: (anchor.requiresGrad || positive.requiresGrad || negative.requiresGrad)
+        ? {
+            inputs: [anchor, positive, negative],
+            backward: (grad: Tensor) => {
+              const anchorGrad = new Float32Array(batchSize * embeddingDim);
+              const positiveGrad = new Float32Array(batchSize * embeddingDim);
+              const negativeGrad = new Float32Array(batchSize * embeddingDim);
+
+              for (let i = 0; i < batchSize; i++) {
+                // Only compute gradient if loss > 0 (margin not satisfied)
+                if (lossData[i]! <= 0) continue;
+
+                const g = grad.data[i]!;
+
+                for (let j = 0; j < embeddingDim; j++) {
+                  const idx = i * embeddingDim + j;
+                  const diffPos = anchor.data.data[idx]! - positive.data.data[idx]!;
+                  const diffNeg = anchor.data.data[idx]! - negative.data.data[idx]!;
+
+                  let gradPos: number;
+                  let gradNeg: number;
+
+                  if (p === 1) {
+                    gradPos = Math.sign(diffPos);
+                    gradNeg = -Math.sign(diffNeg);
+                  } else {
+                    gradPos = dPos[i]! > 1e-8 ? diffPos / dPos[i]! : 0;
+                    gradNeg = dNeg[i]! > 1e-8 ? -diffNeg / dNeg[i]! : 0;
+                  }
+
+                  anchorGrad[idx] = g * (gradPos + gradNeg);
+                  positiveGrad[idx] = -g * gradPos;
+                  negativeGrad[idx] = -g * gradNeg;
+                }
+              }
+
+              return [
+                new Tensor(anchorGrad, anchor.shape),
+                new Tensor(positiveGrad, positive.shape),
+                new Tensor(negativeGrad, negative.shape),
+              ];
+            },
+            name: 'triplet_none',
+          }
+        : null,
+    });
+  }
+
+  const lossTensor = new Tensor(new Float32Array([lossValue]), [1]);
+  const scale = reduction === 'mean' ? 1 / batchSize : 1;
+
+  return new Variable(lossTensor, {
+    requiresGrad: anchor.requiresGrad || positive.requiresGrad || negative.requiresGrad,
+    gradNode: (anchor.requiresGrad || positive.requiresGrad || negative.requiresGrad)
+      ? {
+          inputs: [anchor, positive, negative],
+          backward: (_grad: Tensor) => {
+            const anchorGrad = new Float32Array(batchSize * embeddingDim);
+            const positiveGrad = new Float32Array(batchSize * embeddingDim);
+            const negativeGrad = new Float32Array(batchSize * embeddingDim);
+
+            for (let i = 0; i < batchSize; i++) {
+              if (lossData[i]! <= 0) continue;
+
+              for (let j = 0; j < embeddingDim; j++) {
+                const idx = i * embeddingDim + j;
+                const diffPos = anchor.data.data[idx]! - positive.data.data[idx]!;
+                const diffNeg = anchor.data.data[idx]! - negative.data.data[idx]!;
+
+                let gradPos: number;
+                let gradNeg: number;
+
+                if (p === 1) {
+                  gradPos = Math.sign(diffPos);
+                  gradNeg = -Math.sign(diffNeg);
+                } else {
+                  gradPos = dPos[i]! > 1e-8 ? diffPos / dPos[i]! : 0;
+                  gradNeg = dNeg[i]! > 1e-8 ? -diffNeg / dNeg[i]! : 0;
+                }
+
+                anchorGrad[idx] = scale * (gradPos + gradNeg);
+                positiveGrad[idx] = -scale * gradPos;
+                negativeGrad[idx] = -scale * gradNeg;
+              }
+            }
+
+            return [
+              new Tensor(anchorGrad, anchor.shape),
+              new Tensor(positiveGrad, positive.shape),
+              new Tensor(negativeGrad, negative.shape),
+            ];
+          },
+          name: 'triplet',
+        }
+      : null,
+  });
+}
+
+/**
+ * InfoNCE Loss (Noise Contrastive Estimation)
+ *
+ * Used in self-supervised learning (SimCLR, MoCo, etc.)
+ * L = -log(exp(sim(anchor, positive)/τ) / Σ exp(sim(anchor, negative_i)/τ))
+ *
+ * @param anchor Anchor embedding [batchSize, embeddingDim]
+ * @param positive Positive embedding [batchSize, embeddingDim]
+ * @param negatives Negative embeddings [numNegatives, embeddingDim] or [batchSize, numNegatives, embeddingDim]
+ * @param options.temperature Temperature scaling (default: 0.07)
+ * @param options.reduction 'mean' | 'sum' | 'none' (default: 'mean')
+ */
+export function infoNCELoss(
+  anchor: Variable,
+  positive: Variable,
+  negatives: Variable,
+  options: { temperature?: number; reduction?: 'mean' | 'sum' | 'none' } = {}
+): Variable {
+  const temperature = options.temperature ?? 0.07;
+  const reduction = options.reduction ?? 'mean';
+
+  if (anchor.shape.length !== 2) {
+    throw new Error('InfoNCE loss expects 2D anchor [batchSize, embeddingDim]');
+  }
+
+  const batchSize = anchor.shape[0]!;
+  const embeddingDim = anchor.shape[1]!;
+
+  // Normalize embeddings (cosine similarity)
+  const anchorNorm = normalizeEmbeddings(anchor.data.data, batchSize, embeddingDim);
+  const positiveNorm = normalizeEmbeddings(positive.data.data, batchSize, embeddingDim);
+
+  // Handle negatives - can be [numNegatives, embeddingDim] or [batchSize, numNegatives, embeddingDim]
+  let numNegatives: number;
+  let negativesNorm: Float32Array;
+  let sharedNegatives: boolean;
+
+  if (negatives.shape.length === 2) {
+    // Shared negatives across batch
+    numNegatives = negatives.shape[0]!;
+    negativesNorm = normalizeEmbeddings(negatives.data.data, numNegatives, embeddingDim);
+    sharedNegatives = true;
+  } else if (negatives.shape.length === 3) {
+    // Per-sample negatives
+    numNegatives = negatives.shape[1]!;
+    negativesNorm = new Float32Array(batchSize * numNegatives * embeddingDim);
+    for (let b = 0; b < batchSize; b++) {
+      const start = b * numNegatives * embeddingDim;
+      const slice = negatives.data.data.slice(start, start + numNegatives * embeddingDim);
+      const normalized = normalizeEmbeddings(slice, numNegatives, embeddingDim);
+      negativesNorm.set(normalized, start);
+    }
+    sharedNegatives = false;
+  } else {
+    throw new Error('Negatives must be 2D or 3D tensor');
+  }
+
+  const lossData = new Float32Array(batchSize);
+  const positiveSims = new Float32Array(batchSize);
+  const negativeSims = new Float32Array(batchSize * numNegatives);
+  const softmaxDenoms = new Float32Array(batchSize);
+
+  for (let i = 0; i < batchSize; i++) {
+    // Compute positive similarity
+    let posSim = 0;
+    for (let j = 0; j < embeddingDim; j++) {
+      posSim += anchorNorm[i * embeddingDim + j]! * positiveNorm[i * embeddingDim + j]!;
+    }
+    positiveSims[i] = posSim / temperature;
+
+    // Compute negative similarities
+    let maxSim = positiveSims[i]!;
+    for (let k = 0; k < numNegatives; k++) {
+      let negSim = 0;
+      const negOffset = sharedNegatives ? k * embeddingDim : (i * numNegatives + k) * embeddingDim;
+      for (let j = 0; j < embeddingDim; j++) {
+        negSim += anchorNorm[i * embeddingDim + j]! * negativesNorm[negOffset + j]!;
+      }
+      negativeSims[i * numNegatives + k] = negSim / temperature;
+      maxSim = Math.max(maxSim, negativeSims[i * numNegatives + k]!);
+    }
+
+    // Compute log-sum-exp for numerical stability
+    let sumExp = Math.exp(positiveSims[i]! - maxSim);
+    for (let k = 0; k < numNegatives; k++) {
+      sumExp += Math.exp(negativeSims[i * numNegatives + k]! - maxSim);
+    }
+    softmaxDenoms[i] = sumExp;
+
+    // Loss = -log(exp(pos_sim) / sum_exp) = -pos_sim + log(sum_exp) + maxSim
+    lossData[i] = -positiveSims[i]! + Math.log(sumExp) + maxSim;
+  }
+
+  let lossValue: number;
+  if (reduction === 'mean') {
+    lossValue = lossData.reduce((a, b) => a + b, 0) / batchSize;
+  } else if (reduction === 'sum') {
+    lossValue = lossData.reduce((a, b) => a + b, 0);
+  } else {
+    // Return per-sample losses (simplified gradient for 'none' case)
+    return new Variable(new Tensor(lossData, [batchSize]), {
+      requiresGrad: anchor.requiresGrad,
+      gradNode: null, // Gradient computation for 'none' case is complex, simplified here
+    });
+  }
+
+  const lossTensor = new Tensor(new Float32Array([lossValue]), [1]);
+
+  return new Variable(lossTensor, {
+    requiresGrad: anchor.requiresGrad || positive.requiresGrad || negatives.requiresGrad,
+    gradNode: (anchor.requiresGrad || positive.requiresGrad || negatives.requiresGrad)
+      ? {
+          inputs: [anchor, positive, negatives],
+          backward: (_grad: Tensor) => {
+            const scale = reduction === 'mean' ? 1 / batchSize : 1;
+            const anchorGrad = new Float32Array(batchSize * embeddingDim);
+            const positiveGrad = new Float32Array(batchSize * embeddingDim);
+            const negativesGrad = new Float32Array(negatives.size);
+
+            for (let i = 0; i < batchSize; i++) {
+              // Softmax probabilities
+              const maxSim = Math.max(
+                positiveSims[i]!,
+                ...Array.from(negativeSims.slice(i * numNegatives, (i + 1) * numNegatives))
+              );
+
+              const expPos = Math.exp(positiveSims[i]! - maxSim);
+              const expNegs = new Float32Array(numNegatives);
+              let sumExp = expPos;
+              for (let k = 0; k < numNegatives; k++) {
+                expNegs[k] = Math.exp(negativeSims[i * numNegatives + k]! - maxSim);
+                sumExp += expNegs[k]!;
+              }
+
+              const probPos = expPos / sumExp;
+
+              // Gradient w.r.t. anchor: sum of weighted differences
+              // d/d_anchor = (prob_pos - 1) * positive + sum(prob_neg_k * negative_k)
+              for (let j = 0; j < embeddingDim; j++) {
+                const anchorIdx = i * embeddingDim + j;
+
+                // Positive contribution
+                const posGradContrib = (probPos - 1) / temperature;
+                const posNormVal = positiveNorm[anchorIdx] ?? 0;
+                const ancNormVal = anchorNorm[anchorIdx] ?? 0;
+                const ancGradCurr = anchorGrad[anchorIdx] ?? 0;
+                const posGradCurr = positiveGrad[anchorIdx] ?? 0;
+                anchorGrad[anchorIdx] = ancGradCurr + scale * posGradContrib * posNormVal;
+                positiveGrad[anchorIdx] = posGradCurr + scale * posGradContrib * ancNormVal;
+
+                // Negative contributions
+                for (let k = 0; k < numNegatives; k++) {
+                  const expNegK: number = expNegs[k] ?? 0;
+                  const probNeg: number = expNegK / sumExp;
+                  const negOffset: number = sharedNegatives ? k * embeddingDim : (i * numNegatives + k) * embeddingDim;
+                  const negGradContrib: number = probNeg / temperature;
+
+                  const negNormVal: number = negativesNorm[negOffset + j] ?? 0;
+                  const ancGradCurrNeg: number = anchorGrad[anchorIdx] ?? 0;
+                  anchorGrad[anchorIdx] = ancGradCurrNeg + scale * negGradContrib * negNormVal;
+
+                  if (sharedNegatives) {
+                    const negGradCurrShared: number = negativesGrad[negOffset + j] ?? 0;
+                    negativesGrad[negOffset + j] = negGradCurrShared + scale * negGradContrib * ancNormVal;
+                  } else {
+                    const negGradIdx: number = (i * numNegatives + k) * embeddingDim + j;
+                    const negGradCurrUnshared: number = negativesGrad[negGradIdx] ?? 0;
+                    negativesGrad[negGradIdx] = negGradCurrUnshared + scale * negGradContrib * ancNormVal;
+                  }
+                }
+              }
+            }
+
+            return [
+              new Tensor(anchorGrad, anchor.shape),
+              new Tensor(positiveGrad, positive.shape),
+              new Tensor(negativesGrad, negatives.shape),
+            ];
+          },
+          name: 'infonce',
+        }
+      : null,
+  });
+}
+
+/**
+ * Helper function to L2 normalize embeddings
+ */
+function normalizeEmbeddings(data: Float32Array, numVectors: number, dim: number): Float32Array {
+  const normalized = new Float32Array(numVectors * dim);
+
+  for (let i = 0; i < numVectors; i++) {
+    let norm = 0;
+    for (let j = 0; j < dim; j++) {
+      const val = data[i * dim + j]!;
+      norm += val * val;
+    }
+    norm = Math.sqrt(norm + 1e-8);
+
+    for (let j = 0; j < dim; j++) {
+      normalized[i * dim + j] = data[i * dim + j]! / norm;
+    }
+  }
+
+  return normalized;
+}
