@@ -177,26 +177,36 @@ function step(net: Net, opt: Adam, x: Float32Array, y: Float64Array, w: Float64A
   return loss;
 }
 
+/** What a pre-training step is asked to predict after a prefix of N answers: a target and a weight per skill. */
+export type Target = (l: Learner, N: number, y: Float64Array, w: Float64Array) => void;
+
+/** Simulated class: the chance of a correct answer on every skill given the learner's simulated mastery after the prefix. */
+export function simTarget(sim: Sim): Target {
+  return (l, N, y, w) => {
+    const m = l.mAt[Math.min(N, l.answers.length)]!;
+    for (let k = 0; k < y.length; k++) { y[k] = pCorrect(sim, m[k]!); w[k] = 1; }
+  };
+}
+
 /**
- * Pre-training on other simulated learners over the same skills. Each step: one learner,
- * a prefix of their answers as input (length drawn half the time from N_VALUES, half the
- * time uniformly from 0..T), and as target the chance of a correct answer on every skill
- * given that learner's simulated mastery after the prefix.
+ * Pre-training on other learners over the same skills. Each step: one learner, a prefix
+ * of their answers as input (length drawn half the time from N_VALUES, half the time
+ * uniformly from 0..T), and the target given by `target`.
  */
-export function pretrain(net: Net, sim: Sim, cls: Learner[], classAvg: number[], t: TrainSettings, rnd: () => number): number {
+export function pretrain(net: Net, target: Target, cls: Learner[], classAvg: number[], t: TrainSettings, rnd: () => number): number {
   const opt = new Adam(net.model.getVariables(), { lr: t.preLr });
-  const y = new Float64Array(net.S), w = new Float64Array(net.S).fill(1);
+  const y = new Float64Array(net.S), w = new Float64Array(net.S);
   let last = NaN;
   for (let e = 0; e < t.preEpochs; e++) {
-    let sum = 0;
+    let sum = 0, steps = 0;
     for (const l of cls.slice(0, t.preLearners)) {
       const T = l.answers.length;
       const N = rnd() < 0.5 ? N_VALUES[Math.floor(rnd() * N_VALUES.length)]! : Math.floor(rnd() * (T + 1));
-      const m = l.mAt[Math.min(N, T)]!;
-      for (let k = 0; k < net.S; k++) y[k] = pCorrect(sim, m[k]!);
-      sum += step(net, opt, features(net.S, l.answers.slice(0, N), classAvg), y, w);
+      target(l, N, y, w);
+      const loss = step(net, opt, features(net.S, l.answers.slice(0, N), classAvg), y, w);
+      if (Number.isFinite(loss)) { sum += loss; steps++; }
     }
-    last = sum / Math.min(cls.length, t.preLearners);
+    last = sum / Math.max(1, steps);
   }
   return last;
 }

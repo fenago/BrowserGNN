@@ -6,7 +6,7 @@
 import { auc } from '../single-learner/experiment';
 import { classAverage, fitIrt, predictBayes, predictClass, predictIrt, predictSmoothed, type IrtVariant } from './baselines';
 import { predictOracle } from './oracle';
-import { ARCHS, LINKS, finetune, getWeights, makeNet, predictNet, pretrain, setWeights, type Arch, type Links, type Net, type NetSettings, type TrainSettings } from './nets';
+import { ARCHS, LINKS, finetune, getWeights, makeNet, predictNet, pretrain, setWeights, simTarget, type Arch, type Links, type Net, type NetSettings, type Target, type TrainSettings } from './nets';
 import {
   DEV_SEEDS, LearnerState, N_VALUES, TEST_SEEDS, difficulties, fingerprint, makeGraph, makeLearner, noLinks, rewire, stream,
   type Answer, type Learner, type Sim, type SkillGraph,
@@ -147,21 +147,28 @@ export function assertSeedAllowed(phase: UnitConfig['phase'], seed: number): voi
 }
 
 export interface Fitted {
-  g: SkillGraph; difficulty: number[]; cls: Learner[]; classAvg: number[];
   predictors: Record<string, (answers: Answer[], learnerIx: number, finetuned: boolean) => number[]>;
   preMs: Record<string, number>; ftMs: Record<string, number>;
 }
 
-/** Fit every requested method on the class of one unit. Nothing here sees a test learner. */
-export function fitUnit(cfg: UnitConfig): Fitted {
-  const { sim, S, seed, settings: s } = cfg;
-  const methods = cfg.methods ?? ALL_METHODS;
-  const g = makeGraph(S, seed);
-  const difficulty = difficulties(sim, g, seed);
-  const T = Math.max(80, s.placement.capFactor * S);
-  const clsRnd = stream(seed, sim, S, 'cls');
-  const cls = Array.from({ length: CLASS_SIZE }, () => makeLearner(sim, g, difficulty, T, [], clsRnd));
-  const classAvg = classAverage(S, cls);
+export interface FitInput {
+  g: SkillGraph;
+  /** the learners the methods learn from; never a test learner */
+  cls: Learner[];
+  classAvg: number[];
+  settings: Settings;
+  methods: string[];
+  target: Target;
+  /** independent random streams for this unit */
+  rnd: (purpose: 'init' | 'train' | 'rewire', salt: number) => () => number;
+  /** exact inference for the simulator, where one exists */
+  oracle?: (answers: Answer[]) => number[];
+}
+
+/** Fit every requested method on a class. Nothing here sees a test learner. */
+export function fitMethods(inp: FitInput): Fitted {
+  const { g, cls, classAvg, settings: s, methods } = inp;
+  const S = g.S;
   const predictors: Fitted['predictors'] = {};
   const preMs: Record<string, number> = {}, ftMs: Record<string, number> = {};
 
@@ -174,21 +181,17 @@ export function fitUnit(cfg: UnitConfig): Fitted {
     preMs.irt = performance.now() - t0;
     predictors.irt = a => predictIrt(model, a, s.irt.prior);
   }
+  if (methods.includes('oracle') && inp.oracle) predictors.oracle = inp.oracle;
 
-  if (methods.includes('oracle') && sim !== 'S4') {
-    const oracleRnd = stream(seed, sim, S, 'train', 63);
-    predictors.oracle = a => predictOracle(sim, g, difficulty, a, oracleRnd);
-  }
-
-  const linkSets: Record<Links, SkillGraph> = { real: g, none: noLinks(g), rewired: rewire(g, stream(seed, sim, S, 'rewire')) };
+  const linkSets: Record<Links, SkillGraph> = { real: g, none: noLinks(g), rewired: rewire(g, inp.rnd('rewire', 0)) };
   ARCHS.forEach((arch, ai) => LINKS.forEach((links, li) => {
     const name = netName(arch, links);
     if (!methods.includes(name)) return;
     const salt = ai * 3 + li;
-    const net: Net = makeNet(arch, linkSets[links], s.nets[arch], stream(seed, sim, S, 'init', salt));
-    const trainRnd = stream(seed, sim, S, 'train', salt);
+    const net: Net = makeNet(arch, linkSets[links], s.nets[arch], inp.rnd('init', salt));
+    const trainRnd = inp.rnd('train', salt);
     const t0 = performance.now();
-    pretrain(net, sim, cls, classAvg, s.train, trainRnd);
+    pretrain(net, inp.target, cls, classAvg, s.train, trainRnd);
     preMs[name] = performance.now() - t0;
     const pre = getWeights(net);
     ftMs[name] = 0;
@@ -204,7 +207,24 @@ export function fitUnit(cfg: UnitConfig): Fitted {
       return predictNet(net, a, classAvg);
     };
   }));
-  return { g, difficulty, cls, classAvg, predictors, preMs, ftMs };
+  return { predictors, preMs, ftMs };
+}
+
+/** One simulated unit: its graph, its class, and every method fitted on that class. */
+export function fitUnit(cfg: UnitConfig): Fitted & { g: SkillGraph; difficulty: number[]; cls: Learner[] } {
+  const { sim, S, seed, settings: s } = cfg;
+  const g = makeGraph(S, seed);
+  const difficulty = difficulties(sim, g, seed);
+  const T = Math.max(80, s.placement.capFactor * S);
+  const clsRnd = stream(seed, sim, S, 'cls');
+  const cls = Array.from({ length: CLASS_SIZE }, () => makeLearner(sim, g, difficulty, T, [], clsRnd));
+  const oracleRnd = stream(seed, sim, S, 'train', 63);
+  const fit = fitMethods({
+    g, cls, classAvg: classAverage(S, cls), settings: s, methods: cfg.methods ?? ALL_METHODS, target: simTarget(sim),
+    rnd: (purpose, salt) => stream(seed, sim, S, purpose, salt),
+    oracle: sim === 'S4' ? undefined : a => predictOracle(sim, g, difficulty, a, oracleRnd),
+  });
+  return { ...fit, g, difficulty, cls };
 }
 
 export function runUnit(cfg: UnitConfig): UnitResult {

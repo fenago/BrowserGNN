@@ -9,7 +9,7 @@ import {
   GATE_LEAK, S4_FORGET, S4_LEARN, type Answer, type Sim, type SkillGraph,
 } from '../experiments/links-matter/sim';
 import { classAverage, fitIrt, irtP, irtPosterior, predictBayes, predictClass, predictIrt, predictSmoothed, THETA_GRID } from '../experiments/links-matter/baselines';
-import { DirectedPair, F, features, makeNet, predictNet, pretrain } from '../experiments/links-matter/nets';
+import { DirectedPair, F, features, makeNet, predictNet, pretrain, simTarget } from '../experiments/links-matter/nets';
 import { predictOracle } from '../experiments/links-matter/oracle';
 import { DEFAULT_SETTINGS, assertSeedAllowed, ece, mostUncertain, placeLearner, runUnit, scoreCell, shareRight } from '../experiments/links-matter/unit';
 import { paired, tCrit } from '../experiments/links-matter/stats';
@@ -340,7 +340,7 @@ describe('links-matter: the whole pipeline on a case with a known answer', () =>
     const cls = Array.from({ length: 200 }, (_, i) => makeLearner('S1', g, [0, 1], 4, [], rng(5000 + i)));
     const avg = classAverage(2, cls);
     const net = makeNet('dirsage', g, { hidden: 16, layers: 2, heads: 4 }, rng(9));
-    pretrain(net, 'S1', cls, avg, { preLearners: 200, preEpochs: 60, preLr: 0.01, ftEpochs: 0, ftLr: 0 }, rng(10));
+    pretrain(net, simTarget('S1'), cls, avg, { preLearners: 200, preEpochs: 60, preLr: 0.01, ftEpochs: 0, ftLr: 0 }, rng(10));
     const wrong = predictNet(net, [{ skill: 0, correct: 0 }], avg)[1]!;
     const ok = predictNet(net, [{ skill: 0, correct: 1 }], avg)[1]!;
     expect(Math.abs(wrong - 0.05)).toBeLessThan(0.06);
