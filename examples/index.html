@@ -2415,17 +2415,12 @@ based on their features AND their connections to other nodes.</span>
 
       // GIN Layer
       try {
-        const mlp = new Sequential([
-          new Linear(inFeatures, hiddenFeatures),
-          new ReLU(),
-          new Linear(hiddenFeatures, hiddenFeatures),
-        ]);
-        const ginLayer = new GINConv({ nn: mlp, eps: 0 });
+        const ginLayer = new GINConv({ inChannels: inFeatures, outChannels: hiddenFeatures });
 
         const start = performance.now();
         const iterations = 10;
         for (let i = 0; i < iterations; i++) {
-          ginLayer.forward(graph.x, graph.edgeIndex);
+          ginLayer.forward(graph);
         }
         const ginTime = (performance.now() - start) / iterations;
         results.push({ name: 'GINConv', time: ginTime });
@@ -2444,7 +2439,7 @@ based on their features AND their connections to other nodes.</span>
         const start = performance.now();
         const iterations = 10;
         for (let i = 0; i < iterations; i++) {
-          edgeConv.forward(graph.x, graph.edgeIndex);
+          edgeConv.forward(graph);
         }
         const edgeTime = (performance.now() - start) / iterations;
         results.push({ name: 'EdgeConv', time: edgeTime });
@@ -2464,7 +2459,7 @@ based on their features AND their connections to other nodes.</span>
         const start = performance.now();
         const iterations = 10;
         for (let i = 0; i < iterations; i++) {
-          chebConv.forward(graph.x, graph.edgeIndex, numNodes);
+          chebConv.forward(graph);
         }
         const chebTime = (performance.now() - start) / iterations;
         results.push({ name: 'ChebConv (K=3)', time: chebTime });
@@ -2478,12 +2473,13 @@ based on their features AND their connections to other nodes.</span>
         const graphConv = new GraphConv({
           inChannels: inFeatures,
           outChannels: hiddenFeatures,
+          numRelations: 1,
         });
 
         const start = performance.now();
         const iterations = 10;
         for (let i = 0; i < iterations; i++) {
-          graphConv.forward(graph.x, graph.edgeIndex);
+          graphConv.forward(graph);
         }
         const graphConvTime = (performance.now() - start) / iterations;
         results.push({ name: 'GraphConv', time: graphConvTime });
@@ -2503,7 +2499,7 @@ based on their features AND their connections to other nodes.</span>
         const start = performance.now();
         const iterations = 10;
         for (let i = 0; i < iterations; i++) {
-          tagConv.forward(graph.x, graph.edgeIndex);
+          tagConv.forward(graph);
         }
         const tagTime = (performance.now() - start) / iterations;
         results.push({ name: 'TAGConv (K=3)', time: tagTime });
@@ -2519,7 +2515,7 @@ based on their features AND their connections to other nodes.</span>
       // Erdos-Renyi
       try {
         const start = performance.now();
-        const erGraph = erdosRenyi({ numNodes: 500, probability: 0.02 });
+        const erGraph = erdosRenyi({ numNodes: 500, p: 0.02 });
         const erTime = performance.now() - start;
         results.push({ name: 'Erdos-Renyi (500)', time: erTime });
         log(`Erdos-Renyi (500 nodes, p=0.02): ${erTime.toFixed(2)}ms - ${erGraph.numEdges} edges`, 'success');
@@ -2530,7 +2526,7 @@ based on their features AND their connections to other nodes.</span>
       // Barabasi-Albert
       try {
         const start = performance.now();
-        const baGraph = barabasiAlbert({ numNodes: 500, numEdgesPerNode: 3 });
+        const baGraph = barabasiAlbert({ numNodes: 500, m: 3 });
         const baTime = performance.now() - start;
         results.push({ name: 'Barabasi-Albert (500)', time: baTime });
         log(`Barabasi-Albert (500 nodes, m=3): ${baTime.toFixed(2)}ms - ${baGraph.numEdges} edges`, 'success');
@@ -2541,7 +2537,7 @@ based on their features AND their connections to other nodes.</span>
       // Watts-Strogatz
       try {
         const start = performance.now();
-        const wsGraph = wattsStrogatz({ numNodes: 500, k: 4, beta: 0.3 });
+        const wsGraph = wattsStrogatz({ numNodes: 500, k: 4, p: 0.3 });
         const wsTime = performance.now() - start;
         results.push({ name: 'Watts-Strogatz (500)', time: wsTime });
         log(`Watts-Strogatz (500 nodes, k=4, beta=0.3): ${wsTime.toFixed(2)}ms - ${wsGraph.numEdges} edges`, 'success');
@@ -2554,7 +2550,7 @@ based on their features AND their connections to other nodes.</span>
         const start = performance.now();
         const sbmGraph = stochasticBlockModel({
           blockSizes: [100, 100, 100],
-          edgeProbabilities: [
+          probMatrix: [
             [0.3, 0.01, 0.01],
             [0.01, 0.3, 0.01],
             [0.01, 0.01, 0.3],
@@ -2573,7 +2569,7 @@ based on their features AND their connections to other nodes.</span>
 
       // Memory Pool
       try {
-        const pool = new MemoryPool({ maxSize: 1024 * 1024 });
+        const pool = new MemoryPool();
         const start = performance.now();
         const allocations = [];
         for (let i = 0; i < 100; i++) {
@@ -2612,11 +2608,10 @@ based on their features AND their connections to other nodes.</span>
         const largeGraph = randomGraph(500, 2000, 64);
 
         const start = performance.now();
-        const compressed = compressGraph(largeGraph, { quantizeBits: 8 });
+        const compressed = compressGraph(largeGraph, { quantizationBits: 8 });
         const compressTime = performance.now() - start;
 
-        const originalSize = largeGraph.x.data.length * 4;
-        const ratio = compressed.compressionRatio || (originalSize / (compressed.compressedSize || originalSize));
+        const ratio = compressed.stats.overallCompressionRatio;
         results.push({ name: 'Graph Compression', time: compressTime });
         log(`Graph Compression (500 nodes): ${compressTime.toFixed(2)}ms, ratio: ${ratio.toFixed(2)}x`, 'success');
       } catch (e) {
@@ -2625,17 +2620,13 @@ based on their features AND their connections to other nodes.</span>
 
       // Neighbor Sampling
       try {
-        const sampler = new NeighborSampler({
-          edgeIndex: graph.edgeIndex,
-          numNodes: graph.numNodes,
-          fanouts: [10, 5],
-        });
+        const sampler = new NeighborSampler({ numNeighbors: [10, 5] });
 
         const seeds = [0, 1, 2, 3, 4, 5, 6, 7, 8, 9];
         const start = performance.now();
         const iterations = 10;
         for (let i = 0; i < iterations; i++) {
-          sampler.sample(seeds);
+          sampler.sample(graph, seeds);
         }
         const sampleTime = (performance.now() - start) / iterations;
         results.push({ name: 'Neighbor Sampling', time: sampleTime });
@@ -2669,7 +2660,8 @@ based on their features AND their connections to other nodes.</span>
       }
 
       // Display results in UI
-      document.getElementById('graph-info').innerHTML = `
+      const phase4Panel = document.getElementById('graph-info');
+      if (phase4Panel) phase4Panel.innerHTML = `
         <h4>Phase 4 Benchmark Results</h4>
         <p>Tested ${results.length} Phase 4 features on a ${numNodes}-node graph.</p>
 

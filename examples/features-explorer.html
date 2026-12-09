@@ -1700,7 +1700,7 @@ Test different loss functions and optimizers.
             params = inChannels * outChannels * 3 + outChannels;
             break;
           case 'graphconv':
-            layer = new GraphConv({ inChannels, outChannels });
+            layer = new GraphConv({ inChannels, outChannels, numRelations: 1 });
             params = inChannels * outChannels * 2 + outChannels;
             break;
           case 'tag':
@@ -1837,11 +1837,7 @@ Test different loss functions and optimizers.
             }
             numEdges = edges.length;
 
-            graph = createTemporalGraph({
-              numNodes,
-              edges,
-              featureDim: 8
-            });
+            graph = createTemporalGraph(numNodes, edges.map(e => [e.src, e.dst, e.t]), undefined, 8);
             log('graphs-output', `Created TemporalGraphData`, 'success');
             log('graphs-output', `Time range: 0 - ${timeRange}`, 'data');
             log('graphs-output', `Temporal edges: ${numEdges}`, 'data');
@@ -1860,11 +1856,7 @@ Test different loss functions and optimizers.
               hyperedges.push({ nodes: [...new Set(nodes)] });
             }
 
-            graph = createHypergraph({
-              numNodes,
-              hyperedges,
-              featureDim: 8
-            });
+            graph = createHypergraph(numNodes, hyperedges.map(h => h.nodes), undefined, 8);
             log('graphs-output', `Created HypergraphData`, 'success');
             log('graphs-output', `Hyperedges: ${numHyperedges}`, 'data');
             log('graphs-output', `Avg hyperedge size: ${hyperedgeSize}`, 'data');
@@ -1922,7 +1914,7 @@ Test different loss functions and optimizers.
             log('gen-output', `Edges per new node m = ${m}`, 'param');
             break;
           case 'watts-strogatz':
-            graph = wattsStrogatz({ numNodes, k: 4, beta: 0.3, seed, featureDim: 4 });
+            graph = wattsStrogatz({ numNodes, k: 4, p: 0.3, seed, featureDim: 4 });
             log('gen-output', `k = 4, beta = 0.3`, 'param');
             break;
           case 'sbm':
@@ -1935,13 +1927,13 @@ Test different loss functions and optimizers.
               }
               pMatrix.push(row);
             }
-            graph = stochasticBlockModel({ sizes, p: pMatrix, seed, featureDim: 4 });
+            graph = stochasticBlockModel({ blockSizes: sizes, probMatrix: pMatrix, seed, featureDim: 4 });
             log('gen-output', `Communities: ${communities}`, 'param');
             log('gen-output', `Intra-prob: 0.5, Inter-prob: 0.05`, 'param');
             break;
           case 'lattice':
             const dim = Math.ceil(Math.sqrt(numNodes));
-            graph = latticeGraph({ dimensions: [dim, dim], featureDim: 4 });
+            graph = latticeGraph({ dims: [dim, dim], featureDim: 4 });
             log('gen-output', `Dimensions: ${dim} x ${dim}`, 'param');
             break;
           case 'tree':
@@ -2236,7 +2228,7 @@ Test different loss functions and optimizers.
             log('adv-output', '', '');
             log('adv-output', 'Testing Memory Pool...', 'info');
 
-            const pool = new MemoryPool({ maxPoolSize: 100 * 1024 * 1024 });
+            const pool = new MemoryPool({ trackStats: true });
 
             startTime = performance.now();
             const buffers = [];
@@ -2249,8 +2241,10 @@ Test different loss functions and optimizers.
             elapsed = performance.now() - startTime;
 
             log('adv-output', `Allocated/released 100 buffers in ${elapsed.toFixed(2)}ms`, 'success');
-            log('adv-output', `Pool reuse rate: ${pool.getStats().reuseCount}`, 'data');
-            memoryUsed = (pool.getStats().totalAllocated / 1024 / 1024).toFixed(2);
+            for (let i = 0; i < 100; i++) pool.release(pool.acquire(Float32Array, 10000));
+            log('adv-output', `Buffers reused: ${pool.getStats().reuses} of ${pool.getStats().reuses + pool.getStats().allocations} requests`, 'data');
+            memoryUsed = (pool.getStats().totalBytesPooled / 1024 / 1024).toFixed(2);
+            pool.dispose();
             break;
 
           case 'lazy':
@@ -2278,16 +2272,15 @@ Test different loss functions and optimizers.
             log('adv-output', '', '');
             log('adv-output', 'Testing Streaming Inference...', 'info');
 
-            const layer = new GCNConv({ inChannels: 16, outChannels: 8 });
-            const streaming = new StreamingInference({
-              model: (g) => layer.forward(g),
-              chunkSize: 100
-            });
+            // StreamingInference passes each chunk's node features (not its edges) to the
+            // model, so it works with feature models such as Linear, not with graph layers.
+            const layer = new Linear({ inFeatures: graph.numFeatures, outFeatures: 8 });
+            const streaming = new StreamingInference(layer, { chunkSize: 100 });
 
             startTime = performance.now();
             let processed = 0;
-            for await (const chunk of streaming.process(graph)) {
-              processed += chunk.nodeCount;
+            for await (const chunk of streaming.processGraphStreaming(graph)) {
+              processed += chunk.nodeIndices.length;
             }
             elapsed = performance.now() - startTime;
 
@@ -2303,12 +2296,12 @@ Test different loss functions and optimizers.
 
             startTime = performance.now();
             const compressed = compressGraph(graph, {
-              quantizeBits: bits,
-              deltaEncode: true
+              quantizationBits: [8, 16, 32].includes(bits) ? bits : 8,
+              enableDeltaEncoding: true
             });
             elapsed = performance.now() - startTime;
 
-            const compressedSize = compressed.data.byteLength;
+            const compressedSize = compressed.stats.compressedMemory;
             const ratio = (originalSize / compressedSize).toFixed(2);
 
             log('adv-output', `Original size: ${(originalSize / 1024).toFixed(2)} KB`, 'data');
@@ -2330,13 +2323,11 @@ Test different loss functions and optimizers.
 
             startTime = performance.now();
             // Freeze first layer
-            baseModel.layers[0]._parameters.forEach((p, name) => {
-              p.requiresGrad = false;
-            });
+            baseModel.freezeByName(/^0$/);
             elapsed = performance.now() - startTime;
 
             log('adv-output', `Frozen layer 0 (${16 * 32 + 32} params)`, 'success');
-            log('adv-output', `Trainable params: ${32 * 8 + 8}`, 'data');
+            log('adv-output', `Trainable params: ${baseModel.numTrainableParameters()} of ${baseModel.numParameters()}`, 'data');
             break;
         }
 
@@ -2387,9 +2378,9 @@ Test different loss functions and optimizers.
         // Create scheduler
         let scheduler = null;
         switch (schedulerType) {
-          case 'step': scheduler = new StepLR(optimizer, { stepSize: 10, gamma: 0.1 }); break;
-          case 'exponential': scheduler = new ExponentialLR(optimizer, { gamma: 0.95 }); break;
-          case 'cosine': scheduler = new CosineAnnealingLR(optimizer, { TMax: 100 }); break;
+          case 'step': scheduler = new StepLR(optimizer, 10, 0.1); break;
+          case 'exponential': scheduler = new ExponentialLR(optimizer, 0.95); break;
+          case 'cosine': scheduler = new CosineAnnealingLR(optimizer, 100); break;
         }
 
         // Create fake data
@@ -2399,7 +2390,7 @@ Test different loss functions and optimizers.
         // Forward pass - use Linear layer properly
         // Linear weights are [outFeatures, inFeatures] = [4, 16]
         // For matmul: input [32, 16] @ weights.T [16, 4] = output [32, 4]
-        const weightT = variables[0].t();  // Transpose weight: [4, 16] -> [16, 4]
+        const weightT = variables[0].transpose();  // Transpose weight: [4, 16] -> [16, 4]
         const output = inputVar.matmul(weightT);  // [32, 16] @ [16, 4] = [32, 4]
 
         // Compute loss
@@ -2427,8 +2418,8 @@ Test different loss functions and optimizers.
           case 'contrastive':
             const anchor = new Variable(new Tensor(new Float32Array(16 * 8).map(() => Math.random()), [16, 8]), { requiresGrad: true });
             const positive = new Variable(new Tensor(new Float32Array(16 * 8).map(() => Math.random()), [16, 8]), { requiresGrad: false });
-            const negative = new Variable(new Tensor(new Float32Array(16 * 8).map(() => Math.random()), [16, 8]), { requiresGrad: false });
-            loss = contrastiveLoss(anchor, positive, negative);
+            // labels: 0 = similar pair, 1 = dissimilar pair
+            loss = contrastiveLoss(anchor, positive, Array.from({ length: 16 }, (_, i) => i % 2));
             break;
           case 'triplet':
             const a = new Variable(new Tensor(new Float32Array(16 * 8).map(() => Math.random()), [16, 8]), { requiresGrad: true });
@@ -2465,7 +2456,7 @@ Test different loss functions and optimizers.
         let currentLR = lr;
         if (scheduler) {
           scheduler.step();
-          currentLR = scheduler.getLastLR()[0];
+          currentLR = scheduler.currentLr;
           log('train-output', `Scheduler step: LR = ${currentLR.toFixed(6)}`, 'param');
         }
 
