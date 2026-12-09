@@ -7,7 +7,6 @@ import { Tensor } from '../core/tensor';
 import { GraphData } from '../core/graph';
 import { Variable } from './variable';
 import { Optimizer } from './optim';
-import { crossEntropyLoss } from './loss';
 
 /**
  * Training metrics for a single epoch
@@ -33,7 +32,17 @@ export type TrainingCallback = (metrics: TrainingMetrics) => void | Promise<void
  */
 export interface TrainerConfig {
   optimizer: Optimizer;
-  lossFunction?: 'cross_entropy' | 'mse' | 'nll';
+  /**
+   * Loss on the masked nodes (mean over them). Default 'cross_entropy'.
+   *  - 'cross_entropy': the model outputs one logit per class; labels are class indices.
+   *  - 'bce_with_logits': the model outputs ONE logit per node ([numNodes, 1]); labels are
+   *    targets in [0, 1] (0 or 1, or a share such as 0.75). The probability is
+   *    sigmoid(output). Numerically stable for any logit.
+   *  - 'bce': the model ends with a Sigmoid layer and outputs one probability per node;
+   *    labels as above. Probabilities are clamped to [1e-7, 1 - 1e-7] inside the loss.
+   * 'mse' and 'nll' are not implemented and throw.
+   */
+  lossFunction?: 'cross_entropy' | 'bce_with_logits' | 'bce' | 'mse' | 'nll';
   maxEpochs?: number;
   patience?: number; // Early stopping patience
   minDelta?: number; // Minimum improvement for early stopping
@@ -53,14 +62,96 @@ export interface TrainerConfig {
  *  - `getTrainableVariables()` if it has parameters: the same Variable objects on
  *    every call, sharing memory with the weights used by forward().
  *
- * GCNConv and ReLU implement both. GATConv, SAGEConv and GINConv do not have a
- * backward pass yet; training a model that contains one throws an error.
+ * GCNConv, GATConv, SAGEConv, GINConv, ReLU, Sigmoid and Dropout implement both. The
+ * other activations and Linear do not have a backward pass; training a model that
+ * contains one throws an error.
  */
 export interface TrainableLayer {
   forward(input: GraphData): GraphData;
   getTrainableVariables?(): Variable[];
   backward?(gradOutput: Tensor): Tensor;
+  /** Switch between training and evaluation behaviour (dropout). Every Module has it. */
+  train?(mode?: boolean): unknown;
 }
+
+type LossKind = NonNullable<TrainerConfig['lossFunction']>;
+
+const IMPLEMENTED_LOSSES: LossKind[] = ['cross_entropy', 'bce_with_logits', 'bce'];
+const BCE_EPS = 1e-7;
+
+/**
+ * Mean loss over the rows listed in `indices`, and (when `wantGrad`) its gradient with
+ * respect to the whole output: zero on every other row. Computed in double precision.
+ */
+function maskedLoss(
+  kind: LossKind,
+  output: Tensor,
+  labels: Uint32Array | number[],
+  indices: number[],
+  wantGrad: boolean
+): { loss: number; grad: Tensor | null } {
+  const width = output.shape[1]!;
+  const out = output.data;
+  const count = indices.length;
+  const grad = wantGrad ? new Float32Array(out.length) : null;
+  let loss = 0;
+
+  if (kind === 'cross_entropy') {
+    for (const i of indices) {
+      const y = labels[i]!;
+      if (!Number.isInteger(y) || y < 0 || y >= width) {
+        throw new Error(
+          `Trainer: label ${y} of node ${i} is not a class index in [0, ${width}) ` +
+            `(the model outputs ${width} values per node)`
+        );
+      }
+      let max = -Infinity;
+      for (let c = 0; c < width; c++) max = Math.max(max, out[i * width + c]!);
+      let sum = 0;
+      for (let c = 0; c < width; c++) sum += Math.exp(out[i * width + c]! - max);
+      loss += max + Math.log(sum) - out[i * width + y]!;
+      if (grad) {
+        for (let c = 0; c < width; c++) {
+          grad[i * width + c] = (Math.exp(out[i * width + c]! - max) / sum - (c === y ? 1 : 0)) / count;
+        }
+      }
+    }
+  } else {
+    if (width !== 1) {
+      throw new Error(
+        `Trainer: lossFunction '${kind}' needs one output value per node, but the model outputs ${width}. ` +
+          `Use outChannels = 1, or 'cross_entropy' with one output per class.`
+      );
+    }
+    for (const i of indices) {
+      const y = labels[i]!;
+      if (!(y >= 0 && y <= 1)) {
+        throw new Error(`Trainer: lossFunction '${kind}' needs targets in [0, 1]; node ${i} has ${y}`);
+      }
+      const v = out[i]!;
+      if (kind === 'bce_with_logits') {
+        // softplus(z) - y z, written so that exp() never overflows
+        loss += Math.max(v, 0) + Math.log1p(Math.exp(-Math.abs(v))) - y * v;
+        if (grad) grad[i] = (1 / (1 + Math.exp(-v)) - y) / count;
+      } else {
+        if (!(v >= 0 && v <= 1)) {
+          throw new Error(
+            `Trainer: lossFunction 'bce' needs probabilities in [0, 1], but node ${i} outputs ${v}. ` +
+              `End the model with a Sigmoid layer, or use 'bce_with_logits'.`
+          );
+        }
+        const p = Math.min(1 - BCE_EPS, Math.max(BCE_EPS, v));
+        loss += -y * Math.log(p) - (1 - y) * Math.log(1 - p);
+        if (grad) grad[i] = (p - y) / (p * (1 - p)) / count;
+      }
+    }
+  }
+
+  return { loss: loss / count, grad: grad ? new Tensor(grad, output.shape) : null };
+}
+
+/** Layers of this library that implement backward(), for error messages. */
+const TRAINABLE_LAYERS = 'GCNConv, GATConv, SAGEConv, GINConv, ReLU, Sigmoid, Dropout';
 
 function layerName(layer: TrainableLayer): string {
   return (layer as object).constructor?.name || 'layer';
@@ -72,6 +163,7 @@ function layerName(layer: TrainableLayer): string {
 export class GNNModel {
   private layers: TrainableLayer[] = [];
   private _variables: Variable[] = [];
+  private _training = true;
 
   constructor() {}
 
@@ -80,6 +172,7 @@ export class GNNModel {
    */
   addLayer(layer: TrainableLayer): this {
     this.layers.push(layer);
+    if (typeof layer.train === 'function') layer.train(this._training);
     if (typeof layer.getTrainableVariables === 'function') {
       this._variables.push(...layer.getTrainableVariables());
     }
@@ -117,6 +210,35 @@ export class GNNModel {
   }
 
   /**
+   * Put every layer in training mode (or evaluation mode with `false`). This matters
+   * only for layers that behave differently in the two: Dropout, and GATConv with
+   * dropout > 0. Like the layers themselves, a model starts in training mode.
+   * Trainer switches modes itself: training steps run in training mode, evaluate() in
+   * evaluation mode, and the model's own mode is restored afterwards.
+   */
+  train(mode: boolean = true): this {
+    this._training = mode;
+    for (const layer of this.layers) {
+      if (typeof layer.train === 'function') layer.train(mode);
+    }
+    return this;
+  }
+
+  /**
+   * Put every layer in evaluation mode (no dropout). Call before forward() for inference.
+   */
+  eval(): this {
+    return this.train(false);
+  }
+
+  /**
+   * Whether the model is in training mode.
+   */
+  get training(): boolean {
+    return this._training;
+  }
+
+  /**
    * Throw a descriptive error if this model cannot be trained.
    */
   assertTrainable(): void {
@@ -124,12 +246,12 @@ export class GNNModel {
       if (typeof layer.backward !== 'function') {
         throw new Error(
           `${layerName(layer)} has no backward pass, so a model that contains it cannot be trained ` +
-            `(its weights would never change). Layers with a backward pass: GCNConv, ReLU.`
+            `(its weights would never change). Layers with a backward pass: ${TRAINABLE_LAYERS}.`
         );
       }
     }
     if (this._variables.length === 0) {
-      throw new Error('GNNModel has no trainable variables: add at least one trainable layer (GCNConv).');
+      throw new Error(`GNNModel has no trainable variables: add at least one layer with weights (${TRAINABLE_LAYERS}).`);
     }
   }
 
@@ -251,13 +373,10 @@ export class Trainer {
           .filter(i => i >= 0);
 
         if (valIndices.length > 0) {
-          const valLogitsVar = this._gatherRows(
-            new Variable(output.x, { requiresGrad: false }),
-            valIndices
-          );
-          const valLabelsArr = valIndices.map(i => labels[i]!);
-          const valLossVar = crossEntropyLoss(valLogitsVar, valLabelsArr);
-          valLoss = valLossVar.data.data[0]!;
+          // Uses the output of this epoch's training-mode forward pass (no second pass).
+          // With dropout in the model these numbers include dropout noise; call
+          // evaluate() for a clean evaluation-mode figure.
+          valLoss = maskedLoss(this.config.lossFunction, output.x, labels, valIndices, false).loss;
           valAccuracy = this._computeAccuracy(output.x, labels, valMask);
         }
       }
@@ -336,61 +455,26 @@ export class Trainer {
   ): { loss: number; accuracy: number } {
     this._assertLossSupported();
 
-    // Forward pass (no gradients)
-    const output = model.forward(graph);
-
-    const indices = mask.map((m, i) => (m ? i : -1)).filter(i => i >= 0);
-
-    const logitsVar = this._gatherRows(
-      new Variable(output.x, { requiresGrad: false }),
-      indices
-    );
-    const labelsArr = indices.map(i => labels[i]!);
-
-    const loss = crossEntropyLoss(logitsVar, labelsArr);
-    const accuracy = this._computeAccuracy(output.x, labels, mask);
-
-    return {
-      loss: loss.data.data[0]!,
-      accuracy,
-    };
-  }
-
-  /**
-   * Helper: Gather rows from a variable.
-   * The result stays connected to `variable`: on backward, each gathered row's
-   * gradient is written back to its source row and every other row gets zero.
-   */
-  private _gatherRows(variable: Variable, indices: number[]): Variable {
-    const numFeatures = variable.shape[1]!;
-    const gathered = new Float32Array(indices.length * numFeatures);
-
-    for (let i = 0; i < indices.length; i++) {
-      const srcIdx = indices[i]!;
-      for (let f = 0; f < numFeatures; f++) {
-        gathered[i * numFeatures + f] = variable.data.data[srcIdx * numFeatures + f]!;
-      }
+    // Forward pass in evaluation mode (no dropout, no gradients); the model's own mode
+    // is restored afterwards.
+    const wasTraining = model.training;
+    model.eval();
+    let output: GraphData;
+    try {
+      output = model.forward(graph);
+    } finally {
+      model.train(wasTraining);
     }
 
-    return new Variable(new Tensor(gathered, [indices.length, numFeatures]), {
-      requiresGrad: variable.requiresGrad,
-      gradNode: variable.requiresGrad
-        ? {
-            inputs: [variable],
-            backward: (grad: Tensor) => {
-              const full = new Float32Array(variable.size);
-              for (let i = 0; i < indices.length; i++) {
-                const srcIdx = indices[i]!;
-                for (let f = 0; f < numFeatures; f++) {
-                  full[srcIdx * numFeatures + f]! += grad.data[i * numFeatures + f]!;
-                }
-              }
-              return [new Tensor(full, variable.shape)];
-            },
-            name: 'gather_rows',
-          }
-        : null,
-    });
+    const indices = mask.map((m, i) => (m ? i : -1)).filter(i => i >= 0);
+    if (indices.length === 0) {
+      throw new Error('Trainer: mask selects no nodes, so there is nothing to evaluate');
+    }
+
+    const { loss } = maskedLoss(this.config.lossFunction, output.x, labels, indices, false);
+    const accuracy = this._computeAccuracy(output.x, labels, mask);
+
+    return { loss, accuracy };
   }
 
   /**
@@ -404,6 +488,21 @@ export class Trainer {
     const numClasses = output.shape[1]!;
     let correct = 0;
     let total = 0;
+
+    // Binary losses: one value per node. Predicted "1" when the logit is above 0
+    // ('bce_with_logits') or the probability is above 0.5 ('bce'); a target counts as
+    // "1" when it is at least 0.5.
+    const kind = this.config.lossFunction;
+    if (kind === 'bce_with_logits' || kind === 'bce') {
+      const threshold = kind === 'bce' ? 0.5 : 0;
+      for (let i = 0; i < mask.length; i++) {
+        if (!mask[i]) continue;
+        const predicted = output.data[i * numClasses]! > threshold ? 1 : 0;
+        if (predicted === (labels[i]! >= 0.5 ? 1 : 0)) correct++;
+        total++;
+      }
+      return total > 0 ? correct / total : 0;
+    }
 
     for (let i = 0; i < mask.length; i++) {
       if (!mask[i]) continue;
@@ -439,10 +538,10 @@ export class Trainer {
   /**
    * Helper: one forward and backward pass.
    *
-   * Zeroes the gradients, runs the model, computes the cross-entropy loss on the
-   * masked nodes, and backpropagates: first through the loss to get dLoss/dOutput
-   * (zero on unmasked nodes), then through every layer via model.backward(), which
-   * leaves dLoss/dParameter in each Variable's `grad`. Does not step the optimizer.
+   * Zeroes the gradients, runs the model, computes the configured loss on the masked
+   * nodes together with dLoss/dOutput (zero on unmasked nodes), and backpropagates
+   * through every layer via model.backward(), which leaves dLoss/dParameter in each
+   * Variable's `grad`. Does not step the optimizer.
    */
   private _forwardBackward(
     model: GNNModel,
@@ -457,11 +556,6 @@ export class Trainer {
       v.zeroGrad();
     }
 
-    // Forward pass
-    const output = model.forward(graph);
-    const outputVar = new Variable(output.x, { requiresGrad: true });
-
-    // Loss on training nodes
     const trainIndices = trainMask
       .map((m, i) => (m ? i : -1))
       .filter(i => i >= 0);
@@ -469,17 +563,23 @@ export class Trainer {
       throw new Error('Trainer: trainMask selects no nodes, so there is nothing to learn from');
     }
 
-    const trainLogits = this._gatherRows(outputVar, trainIndices);
-    const trainLabels = trainIndices.map(i => labels[i]!);
-    const loss = crossEntropyLoss(trainLogits, trainLabels);
+    // Forward and backward in training mode (dropout active); the model's own mode is
+    // restored afterwards.
+    const wasTraining = model.training;
+    model.train(true);
+    try {
+      const output = model.forward(graph);
 
-    // Backward through the loss: fills outputVar.grad with dLoss/dOutput
-    loss.backward();
+      // Loss on the training nodes and dLoss/dOutput (zero on every other node)
+      const { loss, grad } = maskedLoss(this.config.lossFunction, output.x, labels, trainIndices, true);
 
-    // Backward through the layers: fills each model Variable's grad
-    model.backward(outputVar.grad!);
+      // Backward through the layers: fills each model Variable's grad
+      model.backward(grad!);
 
-    return { output, loss: loss.data.data[0]! };
+      return { output, loss };
+    } finally {
+      model.train(wasTraining);
+    }
   }
 
   /**
@@ -501,13 +601,14 @@ export class Trainer {
   }
 
   /**
-   * Helper: only cross-entropy is implemented. Other values used to be silently
-   * treated as cross-entropy.
+   * Helper: cross-entropy and the two binary cross-entropy forms are implemented.
+   * 'mse' and 'nll' are not (they used to be silently treated as cross-entropy).
    */
   private _assertLossSupported(): void {
-    if (this.config.lossFunction !== 'cross_entropy') {
+    if (!IMPLEMENTED_LOSSES.includes(this.config.lossFunction)) {
       throw new Error(
-        `Trainer: lossFunction '${this.config.lossFunction}' is not implemented; use 'cross_entropy'.`
+        `Trainer: lossFunction '${this.config.lossFunction}' is not implemented; use one of ` +
+          `${IMPLEMENTED_LOSSES.map(l => `'${l}'`).join(', ')}.`
       );
     }
   }

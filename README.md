@@ -31,7 +31,7 @@
 
 **This is one of the first libraries to provide:**
 - Complete GCN, GAT, GraphSAGE, and GIN implementations in pure TypeScript
-- Full training support with autograd, optimizers, and loss functions
+- Training in the browser for the GCN, GAT, GraphSAGE and GIN layers, with optimizers and loss functions (see [What trains](#what-trains) for the exact list)
 - Pre-built education-focused models (Model Zoo)
 - Model serialization for save/load capabilities
 - Browser-native tensor operations optimized for graph computations
@@ -59,7 +59,7 @@ We conducted extensive research to verify BrowserGNN's novelty:
 
 - **Pure Browser Execution** - No server required, runs entirely client-side
 - **Privacy Preserving** - Graph data never leaves the user's device
-- **Full Training Support** - Autograd, optimizers (SGD, Adam, Adagrad, RMSprop), and loss functions
+- **Training Support** - GCNConv, GATConv, SAGEConv and GINConv train through the `Trainer` with SGD, Adam, Adagrad or RMSprop and a cross-entropy or binary cross-entropy loss. Not everything in the library trains: see [What trains](#what-trains)
 - **Model Zoo** - Pre-built education-focused models for learning analytics
 - **Model Serialization** - Save and load models to JSON or browser storage
 - **WASM Optimized** - 8x loop-unrolled kernels for high performance
@@ -89,7 +89,7 @@ We conducted extensive research to verify BrowserGNN's novelty:
 
 ## Model Zoo
 
-Pre-built models for common use cases:
+Pre-built model architectures for common use cases. They are created with random weights (nothing is pre-trained) and they cannot be trained through the `Trainer`, so their outputs are not meaningful predictions until you supply weights:
 
 | Model | Use Case | Description |
 |-------|----------|-------------|
@@ -463,9 +463,57 @@ model.train();
 // Evaluation mode (dropout disabled)
 model.eval();
 
-// Forward pass
-const output = model.forward(graph);
+// Forward pass (Sequential's forward is async)
+const output = await model.forward(graph);
 ```
+
+`Sequential` is for inference only. To train a model, build it with `GNNModel` as shown next.
+
+### Training
+
+```typescript
+import { GNNModel, GATConv, ReLU, Dropout, Adam, Trainer } from 'browser-gnn';
+
+const model = new GNNModel()
+  .addLayer(new GATConv({ inChannels: 34, outChannels: 8, heads: 2 }))
+  .addLayer(new ReLU())
+  .addLayer(new Dropout(0.5))
+  .addLayer(new GATConv({ inChannels: 16, outChannels: 2 }));
+
+const trainer = new Trainer({
+  optimizer: new Adam(model.getVariables(), { lr: 0.01 }), // create it after adding every layer
+  lossFunction: 'cross_entropy',                           // the default
+  maxEpochs: 100,
+});
+
+// labels: one class index per node; masks choose which nodes carry the loss
+const history = await trainer.train(model, graph, labels, trainMask, valMask);
+const { loss, accuracy } = trainer.evaluate(model, graph, labels, testMask); // runs without dropout
+
+model.eval();                          // before your own inference calls
+const logits = model.forward(graph).x; // [numNodes, 2]
+```
+
+For one probability per node (for example "will the next answer on this skill be correct"), give the last layer `outChannels: 1` and use `lossFunction: 'bce_with_logits'`; the probability is `sigmoid(output)`. Targets may be 0, 1 or a share in between. Or end the model with `new Sigmoid()` and use `lossFunction: 'bce'`.
+
+#### What trains
+
+The `Trainer` trains a `GNNModel` whose layers all have a backward pass. Every backward pass below is tested against finite differences of an independent float64 reference, on a directed graph and on an undirected graph with an existing self-loop (`tests/value-*-training.test.ts`, `tests/value-losses.test.ts`).
+
+| Piece | Trains? | Details |
+|---|---|---|
+| `GCNConv` | Yes | Weight and bias; with or without normalization and self-loops |
+| `GATConv` | Yes | Weight, both attention vectors and bias; any number of heads, concatenated or averaged; LeakyReLU slope; attention dropout; with or without added self-loops |
+| `SAGEConv` | Yes | All four aggregators (`mean`, `sum`, `max`, `pool`, including the pool projection); with or without root weight, bias and L2 normalization |
+| `GINConv` | Yes | Both MLP layers and epsilon (trainable or fixed). The `numLayers` option is not used by the layer: the MLP always has two layers. Set `hiddenChannels` on an output layer: the default equals `outChannels`, and with 2 hidden units 2 of 10 seeds did not halve the Karate Club loss in 100 epochs |
+| `ReLU`, `Sigmoid`, `Dropout` | Yes (no weights) | Can sit between or after trainable layers |
+| `LeakyReLU`, `ELU`, `Tanh`, `Softmax`, `LogSoftmax`, `GELU`, `SiLU`, `PReLU`, `Linear` | No | Inference only. A model that contains one throws a clear error when you try to train it |
+| `Sequential` | No | Inference only; use `GNNModel` to train |
+| Model Zoo models | No | Architectures with random weights; not trainable through the `Trainer` |
+| Trainer losses | `'cross_entropy'`, `'bce_with_logits'`, `'bce'` | `'mse'` and `'nll'` throw an error. The loss functions exported for `Variable` (`mseLoss`, `l1Loss`, ...) are not connected to the layers |
+| WebGPU (`forwardAsync`) | No | Training runs on the CPU path |
+
+Layer weights are initialized with `Math.random()`, so two training runs differ unless you set the weights yourself. Nothing here has been compared against PyTorch Geometric itself; reference values come from independent NumPy and TypeScript float64 implementations of the published formulas.
 
 ### Utility Functions
 
@@ -623,11 +671,14 @@ const response = await slm.generate(prompt);
 - [x] forwardAsync() API for GPU inference
 
 ### Phase 3: Training Support ✅
-- [x] Automatic differentiation (autograd)
+- [x] Automatic differentiation for `Variable` (autograd), separate from the layers
+- [x] Backward passes for GCNConv, GATConv, SAGEConv, GINConv, ReLU, Sigmoid and Dropout
 - [x] Optimizers (SGD, Adam, Adagrad, RMSprop)
-- [x] Loss functions (CrossEntropy, MSE, BCE, NLL, L1, SmoothL1)
-- [x] LR Schedulers (Step, Exponential, Cosine, ReduceOnPlateau)
-- [x] Trainer class with early stopping
+- [x] Trainer class with early stopping; losses: cross-entropy and binary cross-entropy
+- [x] Loss functions for `Variable` (CrossEntropy, MSE, BCE, NLL, L1, SmoothL1)
+- [x] LR Schedulers (Step, Exponential, Cosine)
+- [ ] Backward passes for the other activations, `Linear` and the Model Zoo models
+- [ ] MSE and NLL losses in the Trainer
 
 ### Phase 4: Advanced Features (Current)
 - [x] GINConv layer

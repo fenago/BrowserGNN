@@ -110,12 +110,50 @@ export class ELU extends Module {
  * Sigmoid activation: 1 / (1 + exp(-x))
  */
 export class Sigmoid extends Module {
+  // Output of the last forward pass, kept for backward()
+  private _lastOutput: Tensor | null = null;
+
+  forward(input: GraphData): GraphData;
+  forward(input: Tensor): Tensor;
+  forward(input: Tensor | GraphData): Tensor | GraphData;
   forward(input: Tensor | GraphData): Tensor | GraphData {
     if (input instanceof GraphData) {
       const newX = input.x.sigmoid();
+      this._lastOutput = newX;
       return input.withFeatures(newX);
     }
-    return input.sigmoid();
+    const out = input.sigmoid();
+    this._lastOutput = out;
+    return out;
+  }
+
+  /**
+   * Sigmoid has no parameters; present so it can end a trained model.
+   */
+  getTrainableVariables(): [] {
+    return [];
+  }
+
+  /**
+   * Backward pass for the most recent forward() call: with s = sigmoid(x),
+   * dLoss/dx = dLoss/ds * s (1 - s).
+   */
+  backward(gradOutput: Tensor): Tensor {
+    const s = this._lastOutput;
+    if (!s) {
+      throw new Error('Sigmoid.backward: call forward() before backward()');
+    }
+    if (gradOutput.size !== s.size) {
+      throw new Error(
+        `Sigmoid.backward: expected gradient with ${s.size} values, got ${gradOutput.size}`
+      );
+    }
+    const out = new Float32Array(gradOutput.size);
+    for (let i = 0; i < out.length; i++) {
+      const v = s.data[i]!;
+      out[i] = gradOutput.data[i]! * v * (1 - v);
+    }
+    return new Tensor(out, gradOutput.shape);
   }
 }
 
@@ -242,6 +280,10 @@ export class PReLU extends Module {
  */
 export class Dropout extends Module {
   private p: number;
+  // Factor each value was multiplied by in the last forward pass (0 or 1 / (1 - p)),
+  // or null when that pass applied no dropout. Kept for backward().
+  private _lastScale: Float32Array | null = null;
+  private _forwardDone = false;
 
   constructor(p: number = 0.5) {
     super();
@@ -251,32 +293,64 @@ export class Dropout extends Module {
     this.p = p;
   }
 
+  forward(input: GraphData): GraphData;
+  forward(input: Tensor): Tensor;
+  forward(input: Tensor | GraphData): Tensor | GraphData;
   forward(input: Tensor | GraphData): Tensor | GraphData {
+    this._forwardDone = true;
+
     // Only apply dropout during training
     if (!this._training || this.p === 0) {
-      if (input instanceof GraphData) {
-        return input;
-      }
+      this._lastScale = null;
       return input;
     }
 
-    const applyDropout = (tensor: Tensor): Tensor => {
-      const result = new Float32Array(tensor.size);
-      const scale = 1 / (1 - this.p);
+    const tensor = input instanceof GraphData ? input.x : input;
+    const result = new Float32Array(tensor.size);
+    const scale = new Float32Array(tensor.size);
+    const keep = 1 / (1 - this.p);
 
-      for (let i = 0; i < tensor.size; i++) {
-        if (Math.random() > this.p) {
-          result[i] = tensor.data[i]! * scale;
-        } else {
-          result[i] = 0;
-        }
+    for (let i = 0; i < tensor.size; i++) {
+      if (Math.random() > this.p) {
+        scale[i] = keep;
+        result[i] = tensor.data[i]! * keep;
       }
-      return new Tensor(result, tensor.shape);
-    };
-
-    if (input instanceof GraphData) {
-      return input.withFeatures(applyDropout(input.x));
     }
-    return applyDropout(input);
+    this._lastScale = scale;
+
+    const dropped = new Tensor(result, tensor.shape);
+    return input instanceof GraphData ? input.withFeatures(dropped) : dropped;
+  }
+
+  /**
+   * Dropout has no parameters; present so it can sit between layers in a trained model.
+   */
+  getTrainableVariables(): [] {
+    return [];
+  }
+
+  /**
+   * Backward pass for the most recent forward() call: the gradient is multiplied by the
+   * same factors as the values were (0 where a value was dropped, 1 / (1 - p) where it
+   * was kept). In evaluation mode, or with p = 0, the gradient passes unchanged.
+   */
+  backward(gradOutput: Tensor): Tensor {
+    if (!this._forwardDone) {
+      throw new Error('Dropout.backward: call forward() before backward()');
+    }
+    const scale = this._lastScale;
+    if (!scale) {
+      return gradOutput;
+    }
+    if (gradOutput.size !== scale.length) {
+      throw new Error(
+        `Dropout.backward: expected gradient with ${scale.length} values, got ${gradOutput.size}`
+      );
+    }
+    const out = new Float32Array(gradOutput.size);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = gradOutput.data[i]! * scale[i]!;
+    }
+    return new Tensor(out, gradOutput.shape);
   }
 }
