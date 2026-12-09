@@ -36,3 +36,7 @@ npm-debug.log*
 package-lock.json
 yarn.lock
 pnpm-lock.yaml
+
+# links-matter experiment build output
+experiments/links-matter/.build/
+experiments/links-matter/dev/
