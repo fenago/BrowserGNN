@@ -170,11 +170,25 @@ export class GATConv extends Module {
     const alphaExp = new Float32Array(alpha.length);
     const alphaSum = new Float32Array(numNodes * this.heads);
 
+    // Largest score per (target node, head). Subtracting it before exp() keeps the
+    // softmax finite for any score magnitude: the largest term is always exp(0) = 1.
+    const alphaMax = new Float32Array(numNodes * this.heads).fill(-Infinity);
+    for (let e = 0; e < numEdges; e++) {
+      const dst = dstNodes[e]!;
+      for (let h = 0; h < this.heads; h++) {
+        const score = alpha[e * this.heads + h]!;
+        const maxIdx = dst * this.heads + h;
+        if (score > alphaMax[maxIdx]!) {
+          alphaMax[maxIdx] = score;
+        }
+      }
+    }
+
     // Compute exp and sum per target node
     for (let e = 0; e < numEdges; e++) {
       const dst = dstNodes[e]!;
       for (let h = 0; h < this.heads; h++) {
-        const expVal = Math.exp(alpha[e * this.heads + h]! - 10); // Subtract max for stability
+        const expVal = Math.exp(alpha[e * this.heads + h]! - alphaMax[dst * this.heads + h]!);
         alphaExp[e * this.heads + h] = expVal;
         const sumIdx = dst * this.heads + h;
         alphaSum[sumIdx] = (alphaSum[sumIdx] ?? 0) + expVal;
@@ -330,10 +344,25 @@ export class GATConv extends Module {
     const alphaExp = new Float32Array(alpha.length);
     const alphaSum = new Float32Array(numNodes * this.heads);
 
+    // Largest score per (target node, head). Subtracting it before exp() keeps the
+    // softmax finite for any score magnitude: the largest term is always exp(0) = 1.
+    const alphaMax = new Float32Array(numNodes * this.heads).fill(-Infinity);
     for (let e = 0; e < numEdges; e++) {
       const dst = dstNodes[e]!;
       for (let h = 0; h < this.heads; h++) {
-        const expVal = Math.exp(alpha[e * this.heads + h]! - 10);
+        const score = alpha[e * this.heads + h]!;
+        const maxIdx = dst * this.heads + h;
+        if (score > alphaMax[maxIdx]!) {
+          alphaMax[maxIdx] = score;
+        }
+      }
+    }
+
+    // Compute exp and sum per target node
+    for (let e = 0; e < numEdges; e++) {
+      const dst = dstNodes[e]!;
+      for (let h = 0; h < this.heads; h++) {
+        const expVal = Math.exp(alpha[e * this.heads + h]! - alphaMax[dst * this.heads + h]!);
         alphaExp[e * this.heads + h] = expVal;
         const sumIdx = dst * this.heads + h;
         alphaSum[sumIdx] = (alphaSum[sumIdx] ?? 0) + expVal;
