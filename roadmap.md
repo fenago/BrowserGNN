@@ -1,6 +1,6 @@
 # BrowserGNN Roadmap
 
-A detailed roadmap for BrowserGNN - The World's First Browser-Based Graph Neural Network Library.
+A detailed roadmap for BrowserGNN - One of the First Browser-Based Graph Neural Network Libraries.
 
 ---
 

@@ -1,6 +1,6 @@
 # BrowserGNN FAQ
 
-Frequently asked questions about BrowserGNN - The World's First Browser-Based Graph Neural Network Library.
+Frequently asked questions about BrowserGNN - One of the First Browser-Based Graph Neural Network Libraries.
 
 ---
 

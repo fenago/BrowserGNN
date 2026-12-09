@@ -31,7 +31,7 @@ ${GREEN}${BOLD}Resources${RESET}
 
 function showHelp(): void {
   console.log(logo);
-  console.log(`${BOLD}The World's First Browser GNN Library${RESET}`);
+  console.log(`${BOLD}One of the First Browser GNN Libraries${RESET}`);
   console.log(`\nGraph Neural Networks running entirely in your browser.`);
   console.log(`No server required. Privacy-preserving. WebGPU accelerated.\n`);
   console.log(`${GREEN}${BOLD}Commands${RESET}\n`);

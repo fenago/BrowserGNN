@@ -358,7 +358,8 @@ export class GraphData {
    * D^{-1/2} * (A + I) * D^{-1/2}
    */
   getNormalizedAdjacency(): Tensor {
-    const graphWithLoops = this.hasSelfLoops() ? this : this.addSelfLoops();
+    // addSelfLoops() only adds the missing loops, so it is safe to call unconditionally
+    const graphWithLoops = this.addSelfLoops();
     const adj = graphWithLoops.toAdjacencyMatrix();
 
     // Calculate degree
