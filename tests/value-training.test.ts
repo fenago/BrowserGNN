@@ -7,7 +7,7 @@
  *  - layers with no backward pass fail loudly instead of silently not learning
  */
 import { describe, it, expect } from 'vitest';
-import { GraphData, GCNConv, ReLU, Sigmoid, Adam, SGD, Trainer, GNNModel, Tensor } from '../src';
+import { GraphData, GCNConv, ReLU, Tanh, LeakyReLU, Adam, SGD, Trainer, GNNModel, Tensor } from '../src';
 import { lcg, seedParameters } from './value-helpers';
 import { karateGraph, KARATE_LABELS, KARATE_N } from './fixtures/karate';
 
@@ -342,15 +342,25 @@ describe('Layers without a backward pass fail loudly in training', () => {
   });
   const labels = [0, 1, 0];
   const mask = [true, true, true];
-  // GATConv, SAGEConv and GINConv used to be listed here; they now train.
+  // GATConv, SAGEConv and GINConv used to be in this list; they now train
+  // (tests/value-gat-training, value-sage-training, value-gin-training).
+  const untrainable = {
+    Tanh: () => new Tanh(),
+    LeakyReLU: () => new LeakyReLU(0.1),
+  };
 
-  it('an activation without a backward pass is named in the error', () => {
-    const model = new GNNModel()
-      .addLayer(new GCNConv({ inChannels: 2, outChannels: 2 }))
-      .addLayer(new Sigmoid() as never);
-    const trainer = new Trainer({ optimizer: new Adam(model.getVariables(), { lr: 0.01 }) });
-    expect(() => trainer.trainStep(model, graph, labels, mask)).toThrow(/Sigmoid.*no backward pass/);
-  });
+  for (const [name, make] of Object.entries(untrainable)) {
+    it(`${name}: forward works, trainStep and train throw a clear error that names it`, async () => {
+      const model = new GNNModel()
+        .addLayer(new GCNConv({ inChannels: 2, outChannels: 2 }))
+        .addLayer(make() as never);
+      expect(model.forward(graph).x.shape).toEqual([3, 2]);
+      const trainer = new Trainer({ optimizer: new Adam(model.getVariables(), { lr: 0.01 }) });
+      const pattern = new RegExp(`${name} has no backward pass.*GCNConv, GATConv, SAGEConv, GINConv, ReLU, Sigmoid, Dropout`);
+      expect(() => trainer.trainStep(model, graph, labels, mask)).toThrow(pattern);
+      await expect(trainer.train(model, graph, labels, mask)).rejects.toThrow(pattern);
+    });
+  }
 
   it('an optimizer that does not hold the model variables is rejected', () => {
     const model = new GNNModel().addLayer(new GCNConv({ inChannels: 2, outChannels: 2 }));
