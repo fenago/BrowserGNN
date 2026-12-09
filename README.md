@@ -16,7 +16,9 @@
 
 ## What is BrowserGNN?
 
-**BrowserGNN** is a groundbreaking JavaScript/TypeScript library that brings the power of Graph Neural Networks (GNNs) directly to web browsers. Until now, GNN inference required server-side computation with frameworks like PyTorch Geometric or DGL. BrowserGNN changes this paradigm by enabling **client-side graph learning** with zero server dependencies.
+**BrowserGNN** is a JavaScript/TypeScript library that runs and trains Graph Neural Networks (GNNs) in the web browser. GNN work is usually done on a server with frameworks like PyTorch Geometric or DGL. BrowserGNN does it **client-side**, with no server.
+
+Whether a graph model beats a simpler model depends on the data. We tested that for one task and the answer was no: see [What we tested and found](#what-we-tested-and-found).
 
 ### Why is this Novel?
 
@@ -32,7 +34,7 @@
 **This is one of the first libraries to provide:**
 - Complete GCN, GAT, GraphSAGE, and GIN implementations in pure TypeScript
 - Training in the browser for the GCN, GAT, GraphSAGE and GIN layers, with optimizers and loss functions (see [What trains](#what-trains) for the exact list)
-- Pre-built education-focused models (Model Zoo)
+- Untrained education-focused model architectures (Model Zoo)
 - Model serialization for save/load capabilities
 - Browser-native tensor operations optimized for graph computations
 - Sparse matrix operations (COO, CSR formats) for efficient graph processing
@@ -60,7 +62,7 @@ We conducted extensive research to verify BrowserGNN's novelty:
 - **Pure Browser Execution** - No server required, runs entirely client-side
 - **Privacy Preserving** - Graph data never leaves the user's device
 - **Training Support** - GCNConv, GATConv, SAGEConv and GINConv train through the `Trainer` with SGD, Adam, Adagrad or RMSprop and a cross-entropy or binary cross-entropy loss. Not everything in the library trains: see [What trains](#what-trains)
-- **Model Zoo** - Pre-built education-focused models for learning analytics
+- **Model Zoo** - Education-focused model architectures, untrained (see [What we tested and found](#what-we-tested-and-found) before using a graph model to estimate what a learner knows)
 - **Model Serialization** - Save and load models to JSON or browser storage
 - **Optimized kernels** - 8x loop-unrolled JavaScript kernels (the backend is named `wasm`, but no WebAssembly module is loaded yet)
 - **WebGPU Ready** - GPU-accelerated inference via compute shaders
@@ -123,21 +125,52 @@ Pre-built model architectures for common use cases. They are created with random
 
 | Model | Use Case | Description |
 |-------|----------|-------------|
-| **StudentMasteryPredictor** | Knowledge Assessment | Predict student mastery levels across concepts in a curriculum |
-| **LearningPathRecommender** | Curriculum Sequencing | Recommend optimal learning paths through prerequisite graphs |
-| **ConceptPrerequisiteMapper** | Dependency Analysis | Discover and predict prerequisite relationships between concepts |
+| **StudentMasteryPredictor** | Knowledge Assessment | An architecture that outputs one score per concept in a curriculum graph |
+| **LearningPathRecommender** | Curriculum Sequencing | An architecture that scores candidate next concepts in a prerequisite graph |
+| **ConceptPrerequisiteMapper** | Dependency Analysis | An architecture that scores candidate prerequisite links between concepts |
+
+None of these has been shown to estimate what a learner knows better than a simple model. In our own test, graph models using prerequisite links did not beat an item-response model: see [What we tested and found](#what-we-tested-and-found).
 
 ```typescript
 import { StudentMasteryPredictor, LearningPathRecommender } from 'browser-gnn';
 
-// Predict student mastery from knowledge graph
+// Scores per concept (random weights: not a prediction until you supply trained weights)
 const predictor = new StudentMasteryPredictor({ inputFeatures: 11 });
 const { mastery, predictions } = await predictor.predict(knowledgeGraph);
 
-// Get personalized learning path recommendations
+// Scores for candidate next concepts (random weights, as above)
 const recommender = new LearningPathRecommender({ inputFeatures: 11 });
 const { recommendations } = await recommender.recommend(curriculum, masteredConcepts);
 ```
+
+---
+
+## What we tested and found
+
+**Question.** Do prerequisite links between skills help a graph neural network estimate the skills a learner has not answered yet?
+
+**Answer: no, not in this test.** The experiment was pre-registered (its pass marks were committed before any run) and then rerun by an independent reviewer, who reproduced all 450 test units exactly.
+
+- **Simulated learners** (50 and 200 skills, 20 answers, 30 held-back seeds): the best graph model with real links scored between 0.4 points below and 0.8 points above the best method without links, which in 7 of 8 cells was an item-response model (the learner's overall level plus each skill's difficulty). The bar was 5 points.
+- **GAT** with real links was 0.4 to 1.3 points *worse* than the same GAT with no links in all eight cells. GCN behaved the same way.
+- **Real data** (Junyi Academy: 6,900 learners, 200 exercises, 191 expert prerequisite links, 30 folds): graph model minus item-response model = -0.1 points, 95% interval [-0.6, 0.5].
+- **An earlier figure is withdrawn.** This project used to show a GCN scoring about 78 to 79% on a 12-skill toy against about 67 to 68% "without the map". That baseline ignored the learner's overall level. On the same data an item-response model with no links scores 80.5%, and the GCN with no links but given the learner's overall share correct scores 80.7%. The links were carrying the learner's ability, not prerequisite structure. `tests/value-mastery-toy.test.ts` now asserts all of these numbers.
+
+**When links do carry information** (simulated, from the independent review; the second row is exploratory and was not pre-registered):
+
+| Kind of data | Gain from the links |
+|---|---|
+| One overall factor explains most of it (the pre-registered simulators; Junyi behaves like this) | about 0 points |
+| Skills in strands that are nearly independent (correlation between strands 0.2 or less) | +4.8 to +5.8 points over the best method without links; +2.5 to +3.9 over a no-links model that learns skill-to-skill structure from the class |
+| A skill mastered if and only if its prerequisite is (a sanity case built to check the pipeline) | +14 points (200 skills) to +32 points (50 skills) over the same network without links |
+
+**What to take from it.** A graph model helps when the structure carries information a simple model cannot see. Measure it on your own data: run the model with the real links, with no links, and with the same number of links rewired at random, and compare all three with a simple model that uses no graph. The experiment's code does each of these.
+
+- Experiment, pre-registration, results and deviations: [`experiments/links-matter/`](./experiments/links-matter/)
+- Independent review: [`experiments/links-matter/VAL_REVIEW.md`](./experiments/links-matter/VAL_REVIEW.md)
+- Not tested: real learners using a product, and data sets other than Junyi.
+
+Data: Junyi Academy Math Practicing Log. Chang, H.-S., Hsu, H.-J. and Chen, K.-T., "Modeling Exercise Relationships in E-Learning: A Unified Approach", Educational Data Mining (EDM) 2015. It was used for evaluation only, under the data set's non-commercial terms. No Junyi data is in this repository; only aggregate scores are.
 
 ---
 
@@ -241,7 +274,7 @@ Then open http://localhost:3333 in your browser.
 
 Three pages are served:
 
-- **`index.html`** (the front page): a plain-language page that shows the idea in pictures, on a small skill map with an example learner. Start here if you are not a developer.
+- **`index.html`** (the front page): a plain-language page that shows what a graph model does, on a small skill map with an example learner. It also scores the graph model live against two simpler methods and shows when a graph helps and when it does not. Start here if you are not a developer.
 - **`demos.html`**: the technical demos.
 - **`features-explorer.html`**: one small demo per layer, graph type, generator, dataset and tool.
 

@@ -1,10 +1,12 @@
 # What Makes BrowserGNN Novel?
 
+> **Status note, 2026-12-09.** This is an early planning document. The education ideas below are proposals, not results. One of them has since been tested: in a pre-registered experiment, graph models using prerequisite links did **not** estimate what a learner knows better than an item-response model, on simulated learners or on the Junyi Academy data set. See [What we tested and found](./README.md#what-we-tested-and-found). What the library does deliver is graph neural network layers that run and train in the browser.
+
 ## 1. Technical Novelty
 
 | Aspect | Current State | Your Contribution |
 |--------|---------------|-------------------|
-| Browser GNN libraries | None exist (TF.js has open request since 2022) | First general-purpose browser GNN library |
+| Browser GNN libraries | Few exist (TF.js has had an open request since 2022) | One of the first general-purpose browser GNN libraries |
 | GNN inference runtime | Server-side only (PyG, DGL) | Client-side WebGPU/WASM execution |
 | Educational knowledge tracing | Cloud-based, data leaves device | Fully private, edge-based |
 | GNN + Edge AI | Unexplored intersection | Novel architecture pattern |
@@ -13,15 +15,15 @@
 
 ### Gap 1: No Democratized Browser GNN Toolkit
 
-Transformers.js democratized LLMs in browser. **No equivalent exists for graph learning.**
+Transformers.js democratized LLMs in browser. We know of no widely used equivalent for graph learning.
 
 ### Gap 2: Privacy-Preserving Educational AI
 
-Current adaptive learning systems (Knewton, ALEKS, Khan Academy) require sending student data to servers. FERPA/COPPA compliance is complex. **Your approach eliminates this entirely.**
+Current adaptive learning systems (Knewton, ALEKS, Khan Academy) require sending student data to servers. FERPA/COPPA compliance is complex. Keeping the data on the device removes the need to send it.
 
 ### Gap 3: Interpretable AI for Learning
 
-Most educational AI is a black box. GNNs with attention mechanisms can show students *why* a recommendation was made — aligning with the productive struggle philosophy.
+Most educational AI is a black box. A proposal, not yet tested: attention weights might help show students why a recommendation was made. Attention weights are not a verified explanation.
 
 ### Gap 4: Edge AI for Resource-Constrained Environments
 
@@ -29,11 +31,11 @@ Schools with poor connectivity, developing regions, offline scenarios — all un
 
 ## 3. Theoretical Contributions
 
-You could formalize:
+Untested ideas that could be formalized:
 
 - **Edge Knowledge Tracing (EKT)**: A new paradigm for privacy-preserving student modeling
 - **Productive Struggle Zone Detection**: GNN-based identification of optimal challenge levels
-- **Prerequisite Graph Attention**: Using attention weights to explain learning dependencies
+- **Prerequisite Graph Attention**: Using attention weights to describe learning dependencies (in our test, GAT with prerequisite links was worse than GAT without them)
 
 ---
 
@@ -41,15 +43,15 @@ You could formalize:
 
 ### Educational (Primary Focus)
 
-| Use Case | Description | GNN Advantage |
-|----------|-------------|---------------|
-| Adaptive Learning Paths | Personalized next-concept recommendations | Models prerequisite dependencies |
-| Knowledge Tracing | Track student mastery over time | Captures concept relationships |
-| Productive Struggle Detection | Identify optimal challenge zone | Learns from graph patterns of success/frustration |
-| Misconception Detection | Find gaps in understanding | Detects anomalous mastery patterns |
-| Peer Matching | Connect students for collaboration | Graph similarity without sharing data |
-| Curriculum Analytics | Identify problematic concept sequences | Aggregate patterns, privacy-preserved |
-| Intelligent Tutoring | Context-aware hints and scaffolding | Knows what student knows and doesn't |
+| Use Case | Description | Status |
+|----------|-------------|--------|
+| Adaptive Learning Paths | Personalized next-concept recommendations | Proposal, untested |
+| Knowledge Tracing | Estimate student mastery | Tested: no gain from prerequisite links over an item-response model |
+| Productive Struggle Detection | Identify optimal challenge zone | Proposal, untested |
+| Misconception Detection | Find gaps in understanding | Proposal, untested |
+| Peer Matching | Connect students for collaboration | Proposal, untested |
+| Curriculum Analytics | Identify problematic concept sequences | Proposal, untested |
+| Intelligent Tutoring | Context-aware hints and scaffolding | Proposal, untested. A graph model was not shown to know what a student knows better than a simple model |
 
 ### Beyond Education
 

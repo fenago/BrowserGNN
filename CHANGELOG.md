@@ -1,5 +1,27 @@
 # Changelog
 
+## Unreleased
+
+### A claim corrected, and the experiment behind the correction
+
+- **Withdrawn: "about 79 right out of 100 with BrowserGNN against 67 without the map".**
+  The front page and the 12-skill toy test compared a GCN with a baseline that ignored the
+  learner's overall level. On the same data an item-response model with no links scores
+  80.5% and the GCN with no links, given the learner's overall share correct, scores 80.7%.
+  The gain credited to the links was the learner's ability.
+- **Pre-registered experiment added** (`experiments/links-matter/`, with an independent
+  review in `VAL_REVIEW.md`): prerequisite links did not improve estimates of unanswered
+  skills over an item-response model, on simulated learners or on the Junyi Academy data
+  set (evaluation only, non-commercial terms; no Junyi data is in the repository). GAT with
+  links was worse than GAT without.
+- The front page now scores three methods live on the same hidden skills (each skill on
+  its own, an item-response model, the graph model), uses the item-response model as the
+  default comparison in the interactive map, and has a "When does a graph help?" section.
+- README, FAQ, roadmap and `novel.md` no longer say or imply that a graph model knows what
+  a learner knows better than a simple model. README has "What we tested and found".
+- `tests/value-mastery-toy.test.ts` keeps its checks of the library and now also asserts
+  the item-response and learner-level results, so it cannot be read as evidence for links.
+
 ## 0.7.0 (2026-12-09)
 
 0.7.0 brings two lines of work together: the fixes made to the repository after 0.5.1

@@ -2,8 +2,13 @@
  * BrowserGNN by Dr. Lee
  * Student Mastery Predictor
  *
- * A GNN model for predicting student mastery levels in a knowledge graph.
+ * A GNN architecture that outputs a mastery score per concept in a knowledge graph.
  * Designed for integration with learning platforms like LearningScience.ai.
+ *
+ * Evidence (2026-12-09): this architecture is untrained, and in a pre-registered test
+ * graph models using prerequisite links did NOT estimate unanswered skills better than
+ * an item-response model (learner level plus skill difficulty). See
+ * experiments/links-matter/README.md. Compare against such a model before relying on it.
  *
  * Use Cases:
  * - Knowledge tracing: Predict student mastery of concepts

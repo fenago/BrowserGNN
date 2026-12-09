@@ -52,7 +52,7 @@ Every per-answer update is far inside the 500 ms budget. Page: `browser-bench/`.
 ## Reproduce
 
 ```bash
-cd vendor-src/BrowserGNN && git checkout exp/links-matter
+# from the repository root
 npx vitest run tests/value-links-matter.test.ts            # 28 value tests
 npx esbuild experiments/links-matter/run.ts --bundle --platform=node --format=esm --outfile=experiments/links-matter/.build/run.mjs
 mv experiments/links-matter/test-runs.jsonl /tmp/test-runs.committed.jsonl   # the runner refuses to overwrite
