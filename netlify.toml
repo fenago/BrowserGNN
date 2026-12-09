@@ -3,6 +3,11 @@
   command = "npm install && npm run build:demo"
 
 [[redirects]]
+  from = "/what-is-browsergnn.html"
+  to = "/"
+  status = 301
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200
