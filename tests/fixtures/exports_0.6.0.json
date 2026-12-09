@@ -1,0 +1,819 @@
+{
+ "package": "browser-gnn",
+ "version": "0.6.0",
+ "source": "runtime exports of dist/index.js in the published npm tarball",
+ "exports": {
+  "AUTHOR": {
+   "kind": "string"
+  },
+  "Adagrad": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "loadStateDict",
+    "stateDict",
+    "stepOptimizer"
+   ]
+  },
+  "Adam": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "loadStateDict",
+    "stateDict",
+    "stepOptimizer"
+   ]
+  },
+  "ChebConv": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "applyScaledLaplacian",
+    "computeDegrees",
+    "forward",
+    "forwardAsync",
+    "resetParameters",
+    "toString"
+   ]
+  },
+  "CiteseerDataset": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [
+    "info",
+    "load"
+   ],
+   "methods": []
+  },
+  "ConceptPrerequisiteMapper": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [
+    "createSampleConceptGraph"
+   ],
+   "methods": [
+    "discoverPrerequisites",
+    "encode",
+    "findCriticalPath",
+    "forward",
+    "predictAllLinks",
+    "predictLinks",
+    "toString"
+   ]
+  },
+  "CoraDataset": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [
+    "info",
+    "load"
+   ],
+   "methods": []
+  },
+  "CosineAnnealingLR": {
+   "kind": "class",
+   "arity": 2,
+   "statics": [],
+   "methods": [
+    "getLr"
+   ]
+  },
+  "Dropout": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "ELU": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "EdgeConv": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "computeEdgeFeatures",
+    "forward",
+    "forwardAsync",
+    "relu",
+    "resetParameters",
+    "toString"
+   ]
+  },
+  "ExponentialLR": {
+   "kind": "class",
+   "arity": 2,
+   "statics": [],
+   "methods": [
+    "getLr"
+   ]
+  },
+  "GATConv": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "forward",
+    "forwardAsync",
+    "outputDim",
+    "resetParameters",
+    "toString"
+   ]
+  },
+  "GCNConv": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "forward",
+    "forwardAsync",
+    "resetParameters",
+    "toString"
+   ]
+  },
+  "GELU": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "GINConv": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "forward",
+    "forwardAsync",
+    "relu",
+    "resetParameters",
+    "toString"
+   ]
+  },
+  "GPUSparse": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [
+    "gather",
+    "gpuSpMM",
+    "matmul",
+    "scatterAdd",
+    "scatterMax",
+    "scatterMean"
+   ],
+   "methods": []
+  },
+  "GPUTensor": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [
+    "add",
+    "matmul",
+    "relu"
+   ],
+   "methods": []
+  },
+  "GlobalPool": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [
+    "attention",
+    "max",
+    "mean",
+    "sum"
+   ],
+   "methods": []
+  },
+  "GraphData": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "addSelfLoops",
+    "clone",
+    "getEdge",
+    "getInDegrees",
+    "getNeighbors",
+    "getNormalizedAdjacency",
+    "getOutDegrees",
+    "hasSelfLoops",
+    "isDirected",
+    "print",
+    "removeSelfLoops",
+    "sourceNodes",
+    "targetNodes",
+    "toAdjacencyList",
+    "toAdjacencyMatrix",
+    "toString",
+    "withFeatures"
+   ]
+  },
+  "KarateClub": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [
+    "info",
+    "load"
+   ],
+   "methods": []
+  },
+  "LRScheduler": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "currentLr",
+    "step"
+   ]
+  },
+  "LeakyReLU": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "LearningPathRecommender": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [
+    "createSampleCurriculum"
+   ],
+   "methods": [
+    "forward",
+    "getLearningPath",
+    "recommend",
+    "toString"
+   ]
+  },
+  "Linear": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "LogSoftmax": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "MessagePassing": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [
+    "gather",
+    "scatterAdd",
+    "scatterMax",
+    "scatterMean"
+   ],
+   "methods": []
+  },
+  "Module": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "eval",
+    "namedParameters",
+    "numParameters",
+    "parameters",
+    "registerBuffer",
+    "registerModule",
+    "registerParameter",
+    "summary",
+    "train",
+    "training"
+   ]
+  },
+  "Optimizer": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "getParams",
+    "step",
+    "zeroGrad"
+   ]
+  },
+  "PReLU": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "Planetoid": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "generateSynthetic",
+    "getInfo",
+    "seededRandom"
+   ]
+  },
+  "PubMedDataset": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [
+    "info",
+    "load"
+   ],
+   "methods": []
+  },
+  "RMSprop": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "loadStateDict",
+    "stateDict",
+    "stepOptimizer"
+   ]
+  },
+  "ReLU": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "SAGEConv": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "forward",
+    "forwardAsync",
+    "resetParameters",
+    "toString"
+   ]
+  },
+  "SGD": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "loadStateDict",
+    "stateDict",
+    "stepOptimizer"
+   ]
+  },
+  "Sequential": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "add",
+    "forward",
+    "length"
+   ]
+  },
+  "SiLU": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "Sigmoid": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "Softmax": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "SparseCOO": {
+   "kind": "class",
+   "arity": 4,
+   "statics": [
+    "fromDense",
+    "fromEdgeIndex"
+   ],
+   "methods": [
+    "matmul",
+    "matvec",
+    "multiply",
+    "scale",
+    "sparsity",
+    "toCSR",
+    "toDense",
+    "toString",
+    "transpose"
+   ]
+  },
+  "SparseCSR": {
+   "kind": "class",
+   "arity": 4,
+   "statics": [
+    "fromCOO"
+   ],
+   "methods": [
+    "getRow",
+    "matmul",
+    "matvec",
+    "toCOO",
+    "toDense",
+    "toString"
+   ]
+  },
+  "StepLR": {
+   "kind": "class",
+   "arity": 2,
+   "statics": [],
+   "methods": [
+    "getLr"
+   ]
+  },
+  "StudentMasteryPredictor": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [
+    "createSampleGraph"
+   ],
+   "methods": [
+    "forward",
+    "getWeakConcepts",
+    "predict",
+    "toString"
+   ]
+  },
+  "Tanh": {
+   "kind": "class",
+   "arity": 0,
+   "statics": [],
+   "methods": [
+    "forward"
+   ]
+  },
+  "Tensor": {
+   "kind": "class",
+   "arity": 2,
+   "statics": [
+    "eye",
+    "ones",
+    "rand",
+    "randn",
+    "zeros"
+   ],
+   "methods": [
+    "add",
+    "clone",
+    "div",
+    "get",
+    "leakyRelu",
+    "logSoftmax",
+    "matmul",
+    "max",
+    "mean",
+    "min",
+    "mul",
+    "ndim",
+    "neg",
+    "print",
+    "relu",
+    "reshape",
+    "set",
+    "shapeEquals",
+    "sigmoid",
+    "size",
+    "softmax",
+    "sub",
+    "sum",
+    "sumAxis",
+    "tanh",
+    "toString",
+    "transpose"
+   ]
+  },
+  "TopKPool": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "applyNonlinearity",
+    "computeScores",
+    "filterEdges",
+    "forward",
+    "pool",
+    "resetParameters",
+    "selectTopK",
+    "toString",
+    "unpool"
+   ]
+  },
+  "Trainer": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [],
+   "methods": [
+    "_computeAccuracy",
+    "_copyGradients",
+    "_gatherRows",
+    "_getCurrentLr",
+    "evaluate",
+    "getHistory",
+    "isTraining",
+    "stop",
+    "train",
+    "trainStep"
+   ]
+  },
+  "VERSION": {
+   "kind": "string"
+  },
+  "Variable": {
+   "kind": "class",
+   "arity": 1,
+   "statics": [
+    "fromArray",
+    "ones",
+    "rand",
+    "randn",
+    "zeros"
+   ],
+   "methods": [
+    "_reduceBroadcast",
+    "accumulateGrad",
+    "add",
+    "backward",
+    "detach",
+    "div",
+    "logSoftmax",
+    "matmul",
+    "mean",
+    "mul",
+    "neg",
+    "relu",
+    "shape",
+    "sigmoid",
+    "size",
+    "softmax",
+    "sub",
+    "sum",
+    "tanh",
+    "transpose",
+    "zeroGrad"
+   ]
+  },
+  "batchGraphs": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "benchmarkGAT": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "benchmarkGCN": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "benchmarkSAGE": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "binaryCrossEntropyLoss": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "checkCapabilities": {
+   "kind": "function",
+   "arity": 0,
+   "statics": [],
+   "methods": []
+  },
+  "computeGCNNorm": {
+   "kind": "function",
+   "arity": 3,
+   "statics": [],
+   "methods": []
+  },
+  "concat": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "createBrowserGNN": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "crossEntropyLoss": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "default": {
+   "kind": "object",
+   "keys": [
+    "AUTHOR",
+    "VERSION",
+    "createBrowserGNN"
+   ]
+  },
+  "deleteSavedModel": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "deserializeModel": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "downloadModel": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "formatBenchmarkTable": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "fromEdgeList": {
+   "kind": "function",
+   "arity": 3,
+   "statics": [],
+   "methods": []
+  },
+  "getBackend": {
+   "kind": "function",
+   "arity": 0,
+   "statics": [],
+   "methods": []
+  },
+  "getBackendInfo": {
+   "kind": "function",
+   "arity": 0,
+   "statics": [],
+   "methods": []
+  },
+  "getGPUStats": {
+   "kind": "function",
+   "arity": 0,
+   "statics": [],
+   "methods": []
+  },
+  "getModelSize": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "getStateDict": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "initBrowserGNN": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "isGPUAvailable": {
+   "kind": "function",
+   "arity": 0,
+   "statics": [],
+   "methods": []
+  },
+  "l1Loss": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "listSavedModels": {
+   "kind": "function",
+   "arity": 0,
+   "statics": [],
+   "methods": []
+  },
+  "loadModelFromJSON": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "loadModelFromStorage": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "loadStateDict": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "mseLoss": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "nllLoss": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "quickBenchmark": {
+   "kind": "function",
+   "arity": 0,
+   "statics": [],
+   "methods": []
+  },
+  "randomGraph": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "runAllBenchmarks": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "saveModelToJSON": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "saveModelToStorage": {
+   "kind": "function",
+   "arity": 3,
+   "statics": [],
+   "methods": []
+  },
+  "serializeModel": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  },
+  "smoothL1Loss": {
+   "kind": "function",
+   "arity": 2,
+   "statics": [],
+   "methods": []
+  },
+  "stack": {
+   "kind": "function",
+   "arity": 1,
+   "statics": [],
+   "methods": []
+  }
+ }
+}

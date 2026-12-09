@@ -1,0 +1,2538 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BrowserGNN Features Explorer</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+      color: #eee;
+      min-height: 100vh;
+      line-height: 1.6;
+    }
+
+    .container {
+      max-width: 1600px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    header {
+      text-align: center;
+      padding: 30px 0;
+    }
+
+    h1 {
+      font-size: 2.5rem;
+      background: linear-gradient(90deg, #00d9ff, #8b5cf6, #f472b6);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      background-clip: text;
+      margin-bottom: 10px;
+    }
+
+    .subtitle {
+      color: #888;
+      font-size: 1.1rem;
+    }
+
+    nav {
+      display: flex;
+      justify-content: center;
+      gap: 15px;
+      margin: 20px 0 30px;
+      flex-wrap: wrap;
+    }
+
+    nav a {
+      color: #00d9ff;
+      text-decoration: none;
+      padding: 8px 16px;
+      border: 1px solid rgba(0, 217, 255, 0.3);
+      border-radius: 20px;
+      transition: all 0.2s;
+    }
+
+    nav a:hover {
+      background: rgba(0, 217, 255, 0.1);
+      border-color: #00d9ff;
+    }
+
+    .tabs {
+      display: flex;
+      gap: 5px;
+      margin-bottom: 20px;
+      flex-wrap: wrap;
+    }
+
+    .tab {
+      padding: 10px 20px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 8px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-size: 0.9rem;
+      color: #999;
+    }
+
+    .tab:hover {
+      border-color: rgba(0, 217, 255, 0.5);
+      color: #eee;
+    }
+
+    .tab.active {
+      background: rgba(0, 217, 255, 0.15);
+      border-color: #00d9ff;
+      color: #00d9ff;
+    }
+
+    .panel {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 25px;
+      margin-bottom: 20px;
+    }
+
+    .panel h2 {
+      color: #00d9ff;
+      font-size: 1.3rem;
+      margin-bottom: 15px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .panel h2::before {
+      content: '';
+      width: 8px;
+      height: 8px;
+      background: #00d9ff;
+      border-radius: 50%;
+    }
+
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+      gap: 15px;
+    }
+
+    .feature-card {
+      background: rgba(0, 0, 0, 0.3);
+      border: 2px solid transparent;
+      border-radius: 10px;
+      padding: 18px;
+      cursor: pointer;
+      transition: all 0.2s;
+    }
+
+    .feature-card:hover {
+      border-color: rgba(0, 217, 255, 0.5);
+      transform: translateY(-2px);
+    }
+
+    .feature-card.active {
+      border-color: #00d9ff;
+      background: rgba(0, 217, 255, 0.1);
+    }
+
+    .feature-card h3 {
+      color: #00d9ff;
+      font-size: 1rem;
+      margin-bottom: 8px;
+    }
+
+    .feature-card p {
+      color: #888;
+      font-size: 0.85rem;
+      line-height: 1.5;
+    }
+
+    .feature-card .badge {
+      display: inline-block;
+      background: rgba(139, 92, 246, 0.2);
+      color: #a78bfa;
+      padding: 3px 10px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      margin-top: 10px;
+    }
+
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 450px;
+      gap: 20px;
+    }
+
+    @media (max-width: 1000px) {
+      .main-grid {
+        grid-template-columns: 1fr;
+      }
+    }
+
+    .output-panel {
+      background: #0d1117;
+      border-radius: 10px;
+      padding: 15px;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 0.85rem;
+      line-height: 1.6;
+      max-height: 600px;
+      overflow-y: auto;
+    }
+
+    .output-panel .info { color: #58a6ff; }
+    .output-panel .success { color: #3fb950; }
+    .output-panel .warning { color: #d29922; }
+    .output-panel .error { color: #f85149; }
+    .output-panel .header { color: #ff7b72; font-weight: bold; }
+    .output-panel .data { color: #a5d6ff; }
+    .output-panel .param { color: #ffa657; }
+
+    .sidebar {
+      display: flex;
+      flex-direction: column;
+      gap: 15px;
+    }
+
+    .config-panel {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 12px;
+      padding: 20px;
+    }
+
+    .config-panel h3 {
+      color: #00d9ff;
+      font-size: 1rem;
+      margin-bottom: 15px;
+    }
+
+    .form-group {
+      margin-bottom: 12px;
+    }
+
+    .form-group label {
+      display: block;
+      color: #888;
+      font-size: 0.85rem;
+      margin-bottom: 5px;
+    }
+
+    .form-group input,
+    .form-group select {
+      width: 100%;
+      background: rgba(0, 0, 0, 0.4);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      border-radius: 6px;
+      padding: 10px;
+      color: #eee;
+      font-size: 0.9rem;
+    }
+
+    .form-group input:focus,
+    .form-group select:focus {
+      outline: none;
+      border-color: #00d9ff;
+    }
+
+    .btn {
+      width: 100%;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 8px;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-top: 10px;
+    }
+
+    .btn-primary {
+      background: linear-gradient(135deg, #00d9ff, #0099cc);
+      color: #1a1a2e;
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 4px 15px rgba(0, 217, 255, 0.3);
+    }
+
+    .btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      transform: none;
+    }
+
+    .viz-canvas {
+      background: #0d1117;
+      border-radius: 10px;
+      width: 100%;
+      height: 300px;
+    }
+
+    .stats-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 15px;
+    }
+
+    .stat-box {
+      background: rgba(0, 0, 0, 0.3);
+      border-radius: 8px;
+      padding: 12px;
+      text-align: center;
+    }
+
+    .stat-value {
+      font-size: 1.4rem;
+      font-weight: bold;
+      color: #00d9ff;
+    }
+
+    .stat-label {
+      font-size: 0.75rem;
+      color: #888;
+      margin-top: 4px;
+    }
+
+    .code-block {
+      background: #0d1117;
+      border-radius: 8px;
+      padding: 15px;
+      font-family: 'Monaco', 'Menlo', monospace;
+      font-size: 0.8rem;
+      overflow-x: auto;
+      margin: 15px 0;
+    }
+
+    .code-block .keyword { color: #ff7b72; }
+    .code-block .string { color: #a5d6ff; }
+    .code-block .number { color: #79c0ff; }
+    .code-block .comment { color: #8b949e; }
+    .code-block .function { color: #d2a8ff; }
+
+    .section-content {
+      display: none;
+    }
+
+    .section-content.active {
+      display: block;
+    }
+
+    footer {
+      text-align: center;
+      padding: 30px 0;
+      margin-top: 30px;
+      border-top: 1px solid rgba(255, 255, 255, 0.1);
+      color: #666;
+    }
+
+    footer a {
+      color: #00d9ff;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>BrowserGNN Features Explorer</h1>
+      <p class="subtitle">Interactive exploration of all BrowserGNN capabilities</p>
+    </header>
+
+    <nav>
+      <a href="demos.html">Main Demo</a>
+      <a href="training-dashboard.html">Training Dashboard</a>
+      <a href="../docs/API.md" target="_blank">API Documentation</a>
+    </nav>
+
+    <div class="tabs">
+      <button class="tab active" data-section="layers">GNN Layers</button>
+      <button class="tab" data-section="graphs">Graph Types</button>
+      <button class="tab" data-section="generation">Graph Generation</button>
+      <button class="tab" data-section="datasets">Datasets</button>
+      <button class="tab" data-section="advanced">Advanced Features</button>
+      <button class="tab" data-section="training">Training Tools</button>
+    </div>
+
+    <!-- GNN Layers Section -->
+    <div class="section-content active" id="section-layers">
+      <div class="panel">
+        <h2>GNN Layer Types</h2>
+        <p style="color: #888; margin-bottom: 20px;">BrowserGNN supports 12+ different GNN layer architectures. Click on any layer to see it in action.</p>
+
+        <div class="feature-grid">
+          <div class="feature-card active" data-layer="gcn">
+            <h3>GCNConv</h3>
+            <p>Graph Convolutional Network - spectral convolution with normalized adjacency.</p>
+            <span class="badge">Kipf & Welling 2017</span>
+          </div>
+          <div class="feature-card" data-layer="gat">
+            <h3>GATConv</h3>
+            <p>Graph Attention Network - learns attention weights over neighbors.</p>
+            <span class="badge">Velickovic 2018</span>
+          </div>
+          <div class="feature-card" data-layer="sage">
+            <h3>SAGEConv</h3>
+            <p>GraphSAGE - sample and aggregate with multiple aggregation types.</p>
+            <span class="badge">Hamilton 2017</span>
+          </div>
+          <div class="feature-card" data-layer="gin">
+            <h3>GINConv</h3>
+            <p>Graph Isomorphism Network - maximally expressive for graph classification.</p>
+            <span class="badge">Xu 2019</span>
+          </div>
+          <div class="feature-card" data-layer="edge">
+            <h3>EdgeConv</h3>
+            <p>Dynamic graph convolution using edge features and k-NN graphs.</p>
+            <span class="badge">Wang 2019</span>
+          </div>
+          <div class="feature-card" data-layer="cheb">
+            <h3>ChebConv</h3>
+            <p>Chebyshev spectral convolution with learnable polynomial filters.</p>
+            <span class="badge">Defferrard 2016</span>
+          </div>
+          <div class="feature-card" data-layer="graphconv">
+            <h3>GraphConv</h3>
+            <p>Relational GCN - separate transforms for self-loops and neighbors.</p>
+            <span class="badge">Relational</span>
+          </div>
+          <div class="feature-card" data-layer="tag">
+            <h3>TAGConv</h3>
+            <p>Topology Adaptive GCN - fixed-weight polynomial filters up to K hops.</p>
+            <span class="badge">Du 2017</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="panel">
+          <h2>Layer Output</h2>
+
+          <!-- Layer Explanation Card -->
+          <div id="layer-explanation" style="background: linear-gradient(135deg, rgba(0, 217, 255, 0.1), rgba(139, 92, 246, 0.1)); border: 1px solid rgba(0, 217, 255, 0.3); border-radius: 12px; padding: 20px; margin-bottom: 20px;">
+            <div style="display: flex; align-items: flex-start; gap: 15px;">
+              <div style="font-size: 2.5rem;" id="layer-icon">🔮</div>
+              <div style="flex: 1;">
+                <h3 style="color: #00d9ff; margin: 0 0 8px 0; font-size: 1.2rem;" id="layer-title">GCNConv - Graph Convolutional Network</h3>
+                <p style="color: #ccc; margin: 0 0 12px 0; font-size: 0.9rem;" id="layer-description">
+                  GCN averages neighbor features using normalized adjacency. Think of it like a smoothing operation - each node's new features are influenced by its neighbors, weighted by their connectivity.
+                </p>
+                <div style="background: rgba(0, 0, 0, 0.3); padding: 10px; border-radius: 8px; font-family: monospace; font-size: 0.85rem; color: #a78bfa;" id="layer-formula">
+                  h_i' = σ(Σ_{j∈N(i)} (1/√(d_i·d_j)) · W · h_j)
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Visual Pipeline -->
+          <div id="layer-visual-pipeline" style="display: flex; align-items: center; justify-content: center; gap: 20px; margin-bottom: 20px; padding: 20px; background: rgba(0, 0, 0, 0.2); border-radius: 12px;">
+            <div style="text-align: center;">
+              <canvas id="input-graph-viz" width="150" height="150" style="background: rgba(0,0,0,0.3); border-radius: 8px;"></canvas>
+              <div style="color: #888; font-size: 0.75rem; margin-top: 5px;">Input Graph</div>
+              <div style="color: #00d9ff; font-size: 0.85rem;" id="input-shape">[10, 16]</div>
+            </div>
+            <div style="color: #00d9ff; font-size: 2rem;">→</div>
+            <div style="text-align: center; padding: 15px 25px; background: linear-gradient(135deg, #00d9ff22, #8b5cf622); border: 2px solid #00d9ff; border-radius: 12px;">
+              <div style="font-size: 0.8rem; color: #888;">Layer</div>
+              <div style="font-size: 1.2rem; font-weight: bold; color: #00d9ff;" id="layer-name-viz">GCNConv</div>
+              <div style="font-size: 0.75rem; color: #a78bfa;" id="layer-params-viz">~144 params</div>
+            </div>
+            <div style="color: #00d9ff; font-size: 2rem;">→</div>
+            <div style="text-align: center;">
+              <canvas id="output-graph-viz" width="150" height="150" style="background: rgba(0,0,0,0.3); border-radius: 8px;"></canvas>
+              <div style="color: #888; font-size: 0.75rem; margin-top: 5px;">Output Graph</div>
+              <div style="color: #00d9ff; font-size: 0.85rem;" id="output-shape">[10, 8]</div>
+            </div>
+          </div>
+
+          <!-- Feature Heatmaps with Legends -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px;">
+              <h4 style="color: #888; font-size: 0.9rem; margin: 0 0 10px 0;">Input Features (first 5 nodes)</h4>
+              <canvas id="input-heatmap" width="200" height="100" style="width: 100%; border-radius: 4px;"></canvas>
+              <div style="margin-top: 8px; font-size: 0.75rem; color: #666;">
+                <span style="color: #888;">Rows = Nodes</span> | <span style="color: #888;">Cols = Feature dimensions</span>
+              </div>
+            </div>
+            <div style="background: rgba(0,0,0,0.2); padding: 15px; border-radius: 8px;">
+              <h4 style="color: #888; font-size: 0.9rem; margin: 0 0 10px 0;">Output Features (first 5 nodes)</h4>
+              <canvas id="output-heatmap" width="200" height="100" style="width: 100%; border-radius: 4px;"></canvas>
+              <div style="margin-top: 8px; font-size: 0.75rem; color: #666;">
+                <span style="color: #888;">Transformed by GNN layer</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Color Legend & Interpretation Guide -->
+          <div style="background: linear-gradient(135deg, rgba(139, 92, 246, 0.1), rgba(0, 217, 255, 0.05)); border: 1px solid rgba(139, 92, 246, 0.3); border-radius: 12px; padding: 15px; margin-bottom: 20px;">
+            <h4 style="color: #a78bfa; margin: 0 0 12px 0; font-size: 0.95rem;">📊 How to Read the Visualizations</h4>
+
+            <!-- Heatmap Legend -->
+            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 12px;">
+              <span style="color: #888; font-size: 0.85rem; min-width: 80px;">Heatmap:</span>
+              <div style="display: flex; align-items: center; gap: 5px;">
+                <div style="width: 80px; height: 16px; background: linear-gradient(to right, hsl(240, 80%, 30%), hsl(180, 80%, 50%), hsl(60, 80%, 50%), hsl(0, 80%, 70%)); border-radius: 3px;"></div>
+              </div>
+              <span style="color: #6366f1; font-size: 0.8rem;">Low</span>
+              <span style="color: #888; font-size: 0.8rem;">→</span>
+              <span style="color: #ef4444; font-size: 0.8rem;">High</span>
+              <span style="color: #666; font-size: 0.75rem; margin-left: 10px;">(Feature activation values, normalized per heatmap)</span>
+            </div>
+
+            <!-- Graph Legend -->
+            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 12px;">
+              <span style="color: #888; font-size: 0.85rem; min-width: 80px;">Graph:</span>
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <div style="width: 12px; height: 12px; background: #00d9ff; border-radius: 50%;"></div>
+                <span style="color: #888; font-size: 0.8rem;">→</span>
+                <div style="width: 12px; height: 12px; background: #a78bfa; border-radius: 50%;"></div>
+              </div>
+              <span style="color: #00d9ff; font-size: 0.8rem;">Cyan</span>
+              <span style="color: #888; font-size: 0.8rem;">→</span>
+              <span style="color: #a78bfa; font-size: 0.8rem;">Purple</span>
+              <span style="color: #666; font-size: 0.75rem; margin-left: 10px;">(Node color = avg feature magnitude)</span>
+            </div>
+
+            <!-- Interpretation -->
+            <div style="background: rgba(0,0,0,0.2); padding: 10px 12px; border-radius: 8px; margin-top: 10px;">
+              <div style="color: #00d9ff; font-size: 0.85rem; font-weight: 500; margin-bottom: 6px;">💡 What to Look For:</div>
+              <ul style="color: #aaa; font-size: 0.8rem; margin: 0; padding-left: 18px; line-height: 1.6;">
+                <li><strong style="color: #ccc;">Smoothing:</strong> Output features become more uniform as neighbors share information</li>
+                <li><strong style="color: #ccc;">Patterns:</strong> Similar colored rows = nodes with similar neighborhoods</li>
+                <li><strong style="color: #ccc;">Dimensionality:</strong> Input has more columns than output (feature compression)</li>
+                <li><strong style="color: #ccc;">Edges:</strong> Cyan lines show which nodes exchange information</li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="output-panel" id="layers-output" style="max-height: 200px;">
+<span class="header">Ready</span>
+Click "Run Demo" to see the layer in action.
+          </div>
+        </div>
+
+        <div class="sidebar">
+          <div class="config-panel">
+            <h3>Layer Configuration</h3>
+            <div class="form-group">
+              <label>Input Channels</label>
+              <input type="number" id="layer-in" value="16" min="1" max="512">
+            </div>
+            <div class="form-group">
+              <label>Output Channels</label>
+              <input type="number" id="layer-out" value="8" min="1" max="512">
+            </div>
+            <div class="form-group">
+              <label>Number of Nodes</label>
+              <input type="number" id="layer-nodes" value="10" min="2" max="100">
+            </div>
+            <div class="form-group">
+              <label>Heads (for GAT)</label>
+              <input type="number" id="layer-heads" value="4" min="1" max="16">
+            </div>
+            <button class="btn btn-primary" onclick="runLayerDemo()">Run Demo</button>
+          </div>
+
+          <div class="config-panel">
+            <h3>Feature Distribution</h3>
+            <canvas id="layer-viz" class="viz-canvas" width="200" height="100"></canvas>
+            <div style="display: flex; justify-content: space-between; font-size: 0.7rem; color: #666; margin-top: 4px;">
+              <span>Input (blue)</span>
+              <span>Output (purple)</span>
+            </div>
+            <div style="font-size: 0.75rem; color: #888; margin-top: 8px; text-align: center;" id="dist-stats">
+              Run demo to see distributions
+            </div>
+            <div class="stats-row" style="margin-top: 15px;">
+              <div class="stat-box">
+                <div class="stat-value" id="layer-params">0</div>
+                <div class="stat-label">Parameters</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="layer-time">0ms</div>
+                <div class="stat-label">Forward Time</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="layer-flops">0</div>
+                <div class="stat-label">~FLOPs</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Graph Types Section -->
+    <div class="section-content" id="section-graphs">
+      <div class="panel">
+        <h2>Graph Types</h2>
+        <p style="color: #888; margin-bottom: 20px;">BrowserGNN supports homogeneous, heterogeneous, temporal, and hypergraphs.</p>
+
+        <div class="feature-grid">
+          <div class="feature-card active" data-graph="homogeneous">
+            <h3>Homogeneous Graph</h3>
+            <p>Standard graph with single node and edge type. The classic graph structure.</p>
+            <span class="badge">GraphData</span>
+          </div>
+          <div class="feature-card" data-graph="heterogeneous">
+            <h3>Heterogeneous Graph</h3>
+            <p>Multiple node types and edge types. E.g., users, items, and interactions.</p>
+            <span class="badge">HeteroGraphData</span>
+          </div>
+          <div class="feature-card" data-graph="temporal">
+            <h3>Temporal Graph</h3>
+            <p>Time-evolving graphs with timestamped edges and node events.</p>
+            <span class="badge">TemporalGraphData</span>
+          </div>
+          <div class="feature-card" data-graph="hypergraph">
+            <h3>Hypergraph</h3>
+            <p>Hyperedges connect multiple nodes simultaneously. Models set relationships.</p>
+            <span class="badge">HypergraphData</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="panel">
+          <h2>Graph Output</h2>
+          <div class="output-panel" id="graphs-output">
+<span class="header">Graph Types Explorer</span>
+
+Select a graph type and click "Create Graph" to see it in action.
+
+<span class="info">Homogeneous:</span> Single node/edge type
+<span class="info">Heterogeneous:</span> Multiple node/edge types
+<span class="info">Temporal:</span> Time-stamped edges
+<span class="info">Hypergraph:</span> Multi-node hyperedges
+          </div>
+        </div>
+
+        <div class="sidebar">
+          <div class="config-panel">
+            <h3>Graph Configuration</h3>
+            <div class="form-group">
+              <label>Number of Nodes</label>
+              <input type="number" id="graph-nodes" value="20" min="5" max="200">
+            </div>
+            <div class="form-group">
+              <label>Node Types (Hetero)</label>
+              <input type="number" id="graph-node-types" value="3" min="1" max="10">
+            </div>
+            <div class="form-group">
+              <label>Time Range (Temporal)</label>
+              <input type="number" id="graph-time-range" value="100" min="10" max="1000">
+            </div>
+            <div class="form-group">
+              <label>Hyperedge Size (Hyper)</label>
+              <input type="number" id="graph-hyperedge-size" value="4" min="2" max="10">
+            </div>
+            <button class="btn btn-primary" onclick="runGraphDemo()">Create Graph</button>
+          </div>
+
+          <div class="config-panel">
+            <h3>Graph Statistics</h3>
+            <div class="stats-row">
+              <div class="stat-box">
+                <div class="stat-value" id="graph-n">0</div>
+                <div class="stat-label">Nodes</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="graph-e">0</div>
+                <div class="stat-label">Edges</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="graph-density">0</div>
+                <div class="stat-label">Density</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="config-panel">
+            <h3>Graph Visualization</h3>
+            <canvas id="graphs-viz" width="200" height="200" style="width: 100%; background: rgba(0,0,0,0.2); border-radius: 8px;"></canvas>
+            <p style="color: #888; font-size: 11px; text-align: center; margin-top: 8px;">Circular layout of graph structure</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Graph Generation Section -->
+    <div class="section-content" id="section-generation">
+      <div class="panel">
+        <h2>Graph Generation Algorithms</h2>
+        <p style="color: #888; margin-bottom: 20px;">Generate synthetic graphs with specific topological properties.</p>
+
+        <div class="feature-grid">
+          <div class="feature-card active" data-gen="erdos-renyi">
+            <h3>Erdos-Renyi</h3>
+            <p>Random graph G(n,p) - each edge exists independently with probability p.</p>
+            <span class="badge">Random</span>
+          </div>
+          <div class="feature-card" data-gen="barabasi-albert">
+            <h3>Barabasi-Albert</h3>
+            <p>Scale-free network via preferential attachment. Power-law degree distribution.</p>
+            <span class="badge">Scale-Free</span>
+          </div>
+          <div class="feature-card" data-gen="watts-strogatz">
+            <h3>Watts-Strogatz</h3>
+            <p>Small-world network. High clustering with short path lengths.</p>
+            <span class="badge">Small-World</span>
+          </div>
+          <div class="feature-card" data-gen="sbm">
+            <h3>Stochastic Block Model</h3>
+            <p>Community structure with inter/intra-community edge probabilities.</p>
+            <span class="badge">Community</span>
+          </div>
+          <div class="feature-card" data-gen="lattice">
+            <h3>Lattice Graph</h3>
+            <p>Regular grid structure in 1D, 2D, or 3D with optional periodicity.</p>
+            <span class="badge">Regular</span>
+          </div>
+          <div class="feature-card" data-gen="tree">
+            <h3>Tree Graph</h3>
+            <p>Random tree, balanced tree, path, or star graph structures.</p>
+            <span class="badge">Acyclic</span>
+          </div>
+          <div class="feature-card" data-gen="complete">
+            <h3>Complete Graph</h3>
+            <p>Every pair of nodes connected. Maximum density K_n graph.</p>
+            <span class="badge">K_n</span>
+          </div>
+          <div class="feature-card" data-gen="bipartite">
+            <h3>Bipartite Graph</h3>
+            <p>Two disjoint node sets with edges only between sets.</p>
+            <span class="badge">Two-Mode</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="panel">
+          <h2>Generation Output</h2>
+          <div class="output-panel" id="gen-output">
+<span class="header">Graph Generation Explorer</span>
+
+Select a generation algorithm and configure parameters.
+
+<span class="info">Erdos-Renyi:</span> Probability p for each edge
+<span class="info">Barabasi-Albert:</span> m edges per new node
+<span class="info">Watts-Strogatz:</span> k neighbors, beta rewiring prob
+<span class="info">SBM:</span> Inter/intra-community probabilities
+          </div>
+        </div>
+
+        <div class="sidebar">
+          <div class="config-panel">
+            <h3>Generation Parameters</h3>
+            <div class="form-group">
+              <label>Number of Nodes</label>
+              <input type="number" id="gen-nodes" value="50" min="10" max="500">
+            </div>
+            <div class="form-group">
+              <label>Edge Probability (ER)</label>
+              <input type="number" id="gen-prob" value="0.1" min="0" max="1" step="0.01">
+            </div>
+            <div class="form-group">
+              <label>Edges per Node (BA)</label>
+              <input type="number" id="gen-m" value="3" min="1" max="20">
+            </div>
+            <div class="form-group">
+              <label>Communities (SBM)</label>
+              <input type="number" id="gen-communities" value="3" min="2" max="10">
+            </div>
+            <div class="form-group">
+              <label>Random Seed</label>
+              <input type="number" id="gen-seed" value="42" min="0" max="9999">
+            </div>
+            <button class="btn btn-primary" onclick="runGenDemo()">Generate Graph</button>
+          </div>
+
+          <div class="config-panel">
+            <h3>Graph Properties</h3>
+            <canvas id="gen-viz" class="viz-canvas"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Datasets Section -->
+    <div class="section-content" id="section-datasets">
+      <div class="panel">
+        <h2>Benchmark Datasets</h2>
+        <p style="color: #888; margin-bottom: 20px;">Ready-to-use GNN benchmark datasets for training and evaluation.</p>
+
+        <div class="feature-grid">
+          <div class="feature-card active" data-dataset="karate">
+            <h3>Karate Club</h3>
+            <p>Zachary's classic social network showing relationships in a karate club.</p>
+            <span class="badge">34 nodes, 78 edges</span>
+          </div>
+          <div class="feature-card" data-dataset="cora">
+            <h3>Cora</h3>
+            <p>Citation network of ML papers with bag-of-words features.</p>
+            <span class="badge">2708 nodes, 7 classes</span>
+          </div>
+          <div class="feature-card" data-dataset="citeseer">
+            <h3>Citeseer</h3>
+            <p>Citation network of CS papers across 6 research areas.</p>
+            <span class="badge">3327 nodes, 6 classes</span>
+          </div>
+          <div class="feature-card" data-dataset="pubmed">
+            <h3>PubMed</h3>
+            <p>Citation network of diabetes-related publications.</p>
+            <span class="badge">19717 nodes, 3 classes</span>
+          </div>
+        </div>
+
+        <div class="demo-area">
+          <div class="demo-output">
+            <h3>Demo Output</h3>
+            <button class="run-btn" onclick="runDatasetDemo()">Load Dataset</button>
+            <pre id="dataset-output">Click "Load Dataset" to load the selected dataset...</pre>
+          </div>
+
+          <div class="config-panel">
+            <h3>Dataset Statistics</h3>
+            <div class="stats-grid">
+              <div class="stat-box">
+                <div class="stat-value" id="ds-nodes">0</div>
+                <div class="stat-label">Nodes</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="ds-edges">0</div>
+                <div class="stat-label">Edges</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="ds-features">0</div>
+                <div class="stat-label">Features</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="ds-classes">0</div>
+                <div class="stat-label">Classes</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="config-panel">
+            <h3>Network Visualization</h3>
+            <canvas id="dataset-viz" width="200" height="200" style="width: 100%; background: rgba(0,0,0,0.2); border-radius: 8px;"></canvas>
+            <p style="color: #888; font-size: 11px; text-align: center; margin-top: 8px;">Graph structure visualization</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Advanced Features Section -->
+    <div class="section-content" id="section-advanced">
+      <div class="panel">
+        <h2>Advanced Features</h2>
+        <p style="color: #888; margin-bottom: 20px;">Performance optimizations and production-ready features.</p>
+
+        <div class="feature-grid">
+          <div class="feature-card active" data-adv="minibatch">
+            <h3>Mini-Batch Training</h3>
+            <p>Neighbor sampling for training on large graphs that don't fit in memory.</p>
+            <span class="badge">NeighborSampler</span>
+          </div>
+          <div class="feature-card" data-adv="memory">
+            <h3>Memory Pool</h3>
+            <p>Reusable buffer pool to reduce GC pressure and improve performance.</p>
+            <span class="badge">MemoryPool</span>
+          </div>
+          <div class="feature-card" data-adv="lazy">
+            <h3>Lazy Evaluation</h3>
+            <p>Build computation graphs and evaluate only when needed. Enables optimization.</p>
+            <span class="badge">LazyTensor</span>
+          </div>
+          <div class="feature-card" data-adv="streaming">
+            <h3>Streaming Inference</h3>
+            <p>Process large graphs in chunks with async generators for smooth UX.</p>
+            <span class="badge">StreamingInference</span>
+          </div>
+          <div class="feature-card" data-adv="compression">
+            <h3>Graph Compression</h3>
+            <p>Quantization, delta encoding, and binary formats for efficient storage.</p>
+            <span class="badge">GraphCompressor</span>
+          </div>
+          <div class="feature-card" data-adv="transfer">
+            <h3>Transfer Learning</h3>
+            <p>Freeze layers, replace heads, fine-tune pre-trained models.</p>
+            <span class="badge">prepareForTransfer</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="panel">
+          <h2>Feature Demo</h2>
+          <div class="output-panel" id="adv-output">
+<span class="header">Advanced Features Explorer</span>
+
+Select a feature to see how it works.
+
+<span class="info">Mini-Batch:</span> Sample subgraphs for SGD
+<span class="info">Memory Pool:</span> Pre-allocate reusable buffers
+<span class="info">Lazy:</span> Deferred computation + fusion
+<span class="info">Streaming:</span> Async chunk processing
+<span class="info">Compression:</span> Reduce graph size 10x+
+          </div>
+        </div>
+
+        <div class="sidebar">
+          <div class="config-panel">
+            <h3>Feature Configuration</h3>
+            <div class="form-group">
+              <label>Graph Size (nodes)</label>
+              <input type="number" id="adv-nodes" value="1000" min="100" max="10000">
+            </div>
+            <div class="form-group">
+              <label>Batch Size</label>
+              <input type="number" id="adv-batch" value="32" min="8" max="256">
+            </div>
+            <div class="form-group">
+              <label>Sampling Neighbors</label>
+              <input type="number" id="adv-neighbors" value="10" min="1" max="50">
+            </div>
+            <div class="form-group">
+              <label>Quantization Bits</label>
+              <select id="adv-bits">
+                <option value="8">8-bit</option>
+                <option value="4">4-bit</option>
+                <option value="2">2-bit</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" onclick="runAdvDemo()">Run Demo</button>
+          </div>
+
+          <div class="config-panel">
+            <h3>Performance Metrics</h3>
+            <div class="stats-row">
+              <div class="stat-box">
+                <div class="stat-value" id="adv-time">0ms</div>
+                <div class="stat-label">Time</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="adv-memory">0MB</div>
+                <div class="stat-label">Memory</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="adv-ratio">1x</div>
+                <div class="stat-label">Speedup</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="config-panel">
+            <h3>Sampled Subgraph</h3>
+            <canvas id="adv-viz" width="200" height="200" style="width: 100%; background: rgba(0,0,0,0.2); border-radius: 8px;"></canvas>
+            <p style="color: #888; font-size: 11px; text-align: center; margin-top: 8px;">Mini-batch subgraph visualization</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Training Tools Section -->
+    <div class="section-content" id="section-training">
+      <div class="panel">
+        <h2>Training & Optimization</h2>
+        <p style="color: #888; margin-bottom: 20px;">Complete training ecosystem with autograd, optimizers, and loss functions.</p>
+
+        <div class="feature-grid">
+          <div class="feature-card active" data-train="loss">
+            <h3>Loss Functions</h3>
+            <p>CrossEntropy, MSE, BCE, NLL, L1, SmoothL1, Contrastive, Triplet, InfoNCE.</p>
+            <span class="badge">8+ Loss Functions</span>
+          </div>
+          <div class="feature-card" data-train="optimizers">
+            <h3>Optimizers</h3>
+            <p>SGD with momentum, Adam, Adagrad, RMSprop with full feature support.</p>
+            <span class="badge">4 Optimizers</span>
+          </div>
+          <div class="feature-card" data-train="schedulers">
+            <h3>LR Schedulers</h3>
+            <p>Step decay, Exponential decay, Cosine annealing for learning rate scheduling.</p>
+            <span class="badge">3 Schedulers</span>
+          </div>
+          <div class="feature-card" data-train="autograd">
+            <h3>Automatic Differentiation</h3>
+            <p>Variable with gradient tracking, backward pass, gradient accumulation.</p>
+            <span class="badge">Variable API</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="main-grid">
+        <div class="panel">
+          <h2>Training Output</h2>
+          <div class="output-panel" id="train-output">
+<span class="header">Training Tools Explorer</span>
+
+Test different loss functions and optimizers.
+
+<span class="info">Available Losses:</span>
+  - crossEntropyLoss (classification)
+  - mseLoss (regression)
+  - contrastiveLoss (similarity learning)
+  - tripletMarginLoss (metric learning)
+  - infoNCELoss (self-supervised)
+
+<span class="info">Optimizers:</span> SGD, Adam, Adagrad, RMSprop
+          </div>
+        </div>
+
+        <div class="sidebar">
+          <div class="config-panel">
+            <h3>Training Configuration</h3>
+            <div class="form-group">
+              <label>Loss Function</label>
+              <select id="train-loss">
+                <option value="crossEntropy">Cross Entropy</option>
+                <option value="mse">MSE</option>
+                <option value="bce">Binary Cross Entropy</option>
+                <option value="contrastive">Contrastive</option>
+                <option value="triplet">Triplet Margin</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Optimizer</label>
+              <select id="train-opt">
+                <option value="adam">Adam</option>
+                <option value="sgd">SGD</option>
+                <option value="adagrad">Adagrad</option>
+                <option value="rmsprop">RMSprop</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Learning Rate</label>
+              <input type="number" id="train-lr" value="0.01" min="0.0001" max="1" step="0.001">
+            </div>
+            <div class="form-group">
+              <label>Scheduler</label>
+              <select id="train-scheduler">
+                <option value="none">None</option>
+                <option value="step">Step LR</option>
+                <option value="exponential">Exponential</option>
+                <option value="cosine">Cosine Annealing</option>
+              </select>
+            </div>
+            <button class="btn btn-primary" onclick="runTrainDemo()">Test Training Step</button>
+          </div>
+
+          <div class="config-panel">
+            <h3>Gradient Info</h3>
+            <div class="stats-row">
+              <div class="stat-box">
+                <div class="stat-value" id="train-loss-val">0.00</div>
+                <div class="stat-label">Loss</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="train-grad-norm">0.00</div>
+                <div class="stat-label">Grad Norm</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-value" id="train-lr-val">0.01</div>
+                <div class="stat-label">Current LR</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="config-panel">
+            <h3>Training Progress</h3>
+            <canvas id="train-viz" width="200" height="150" style="width: 100%; background: rgba(0,0,0,0.2); border-radius: 8px;"></canvas>
+            <p style="color: #888; font-size: 11px; text-align: center; margin-top: 8px;">Loss curve over training steps</p>
+            <button class="btn" onclick="clearTrainingHistory()" style="width: 100%; margin-top: 8px; font-size: 11px; padding: 6px;">Clear History</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <footer>
+      <p>BrowserGNN v0.6.0 by Dr. Lee | <a href="https://github.com/fenago/BrowserGNN">GitHub</a> | <a href="https://www.npmjs.com/package/browser-gnn">npm</a></p>
+    </footer>
+  </div>
+
+  <script type="module">
+    import {
+      // Core
+      Tensor,
+      GraphData,
+      randomGraph,
+      // GNN Layers
+      GCNConv,
+      GATConv,
+      SAGEConv,
+      GINConv,
+      EdgeConv,
+      ChebConv,
+      GraphConv,
+      TAGConv,
+      // Heterogeneous
+      HeteroGraphData,
+      createHeteroGraph,
+      HeteroConv,
+      RGCNConv,
+      // Temporal
+      TemporalGraphData,
+      createTemporalGraph,
+      TGAT,
+      TGN,
+      // Hypergraph
+      HypergraphData,
+      createHypergraph,
+      HGNNConv,
+      // Generation
+      erdosRenyi,
+      barabasiAlbert,
+      wattsStrogatz,
+      stochasticBlockModel,
+      latticeGraph,
+      treeGraph,
+      completeGraph,
+      bipartiteGraph,
+      // Advanced
+      NeighborSampler,
+      MemoryPool,
+      LazyTensor,
+      lazy,
+      StreamingInference,
+      GraphCompressor,
+      compressGraph,
+      // Training
+      Variable,
+      crossEntropyLoss,
+      mseLoss,
+      binaryCrossEntropyLoss,
+      contrastiveLoss,
+      tripletMarginLoss,
+      Adam,
+      SGD,
+      Adagrad,
+      RMSprop,
+      StepLR,
+      ExponentialLR,
+      CosineAnnealingLR,
+      // Utilities
+      Linear,
+      ReLU,
+      Sequential,
+      // Datasets
+      KarateClub,
+      CoraDataset,
+      CiteseerDataset,
+      PubMedDataset,
+    } from 'browser-gnn';
+
+    // State
+    let currentLayer = 'gcn';
+    let currentGraph = 'homogeneous';
+    let currentGen = 'erdos-renyi';
+    let currentDataset = 'karate';
+    let currentAdv = 'minibatch';
+    let currentTrain = 'loss';
+
+    // Layer explanations with icons, descriptions, and formulas
+    const layerExplanations = {
+      gcn: {
+        icon: '🌐',
+        title: 'GCNConv - Graph Convolutional Network',
+        description: 'GCN performs spectral convolution using normalized adjacency. Like smoothing in image processing, each node averages its neighbors\' features weighted by their connectivity. Nodes with more connections have more influence.',
+        formula: 'h\'_i = σ(Σ_{j∈N(i)∪{i}} (1/√(d_i·d_j)) · W · h_j)',
+        useCases: '<strong>Paper citations</strong> (predict paper topics from references), <strong>Social networks</strong> (recommend friends), <strong>Drug molecules</strong> (predict toxicity from atom bonds)'
+      },
+      gat: {
+        icon: '👁️',
+        title: 'GATConv - Graph Attention Network',
+        description: 'GAT learns which neighbors are most important using attention. Unlike GCN\'s fixed weights, GAT dynamically computes attention scores so each node can "focus" on its most relevant neighbors.',
+        formula: 'h\'_i = σ(Σ_{j∈N(i)} α_ij · W · h_j), α_ij = softmax(LeakyReLU(a^T[Wh_i||Wh_j]))',
+        useCases: '<strong>Knowledge graphs</strong> (entity relationships have varying importance), <strong>Fraud detection</strong> (some connections more suspicious), <strong>Product recommendations</strong> (user-item attention)'
+      },
+      sage: {
+        icon: '📊',
+        title: 'SAGEConv - GraphSAGE (Sample and Aggregate)',
+        description: 'GraphSAGE is designed for inductive learning - it can generalize to unseen nodes. It samples neighbors and aggregates their features, then concatenates with the node\'s own features.',
+        formula: 'h\'_i = σ(W · [h_i || AGG({h_j : j ∈ N(i)})])',
+        useCases: '<strong>Pinterest pins</strong> (new pins without retraining), <strong>E-commerce</strong> (new products/users), <strong>Streaming data</strong> (real-time node classification)'
+      },
+      gin: {
+        icon: '🧬',
+        title: 'GINConv - Graph Isomorphism Network',
+        description: 'GIN is theoretically as powerful as the Weisfeiler-Lehman test for graph isomorphism. It uses an MLP and learnable epsilon to distinguish graph structures that other GNNs cannot.',
+        formula: 'h\'_i = MLP((1 + ε) · h_i + Σ_{j∈N(i)} h_j)',
+        useCases: '<strong>Drug discovery</strong> (predict molecular properties), <strong>Chemical toxicity</strong> (classify molecules), <strong>Synthetic data detection</strong> (distinguish graph patterns)'
+      },
+      edge: {
+        icon: '📐',
+        title: 'EdgeConv - Dynamic Graph CNN',
+        description: 'EdgeConv computes edge features using both absolute node features and their differences. This captures local geometric structure, making it ideal for point clouds and 3D data.',
+        formula: 'h\'_i = max_{j∈N(i)} MLP(h_i || h_j - h_i)',
+        useCases: '<strong>LiDAR point clouds</strong> (autonomous driving), <strong>3D object detection</strong> (robotics), <strong>CAD shape analysis</strong> (manufacturing QA)'
+      },
+      cheb: {
+        icon: '📈',
+        title: 'ChebConv - Chebyshev Spectral Graph Convolution',
+        description: 'ChebConv uses Chebyshev polynomials to approximate spectral filters. The K parameter controls how many hops of neighbors influence each node - larger K = more global information.',
+        formula: 'h\' = Σ_{k=0}^{K} T_k(L̃) · X · W_k, where T_k are Chebyshev polynomials',
+        useCases: '<strong>Traffic prediction</strong> (K-hop road network influence), <strong>Brain networks</strong> (multi-scale connectivity), <strong>Sensor networks</strong> (spatial correlation)'
+      },
+      graphconv: {
+        icon: '🔗',
+        title: 'GraphConv - Simple Graph Convolution',
+        description: 'GraphConv separates self-loops from neighbor aggregation with distinct weight matrices. Simpler than GCN but still effective - a good baseline for many tasks.',
+        formula: 'h\'_i = W_1 · h_i + W_2 · Σ_{j∈N(i)} h_j',
+        useCases: '<strong>Baseline experiments</strong> (benchmark new methods), <strong>Fast prototyping</strong> (quick iteration), <strong>Resource-constrained</strong> (edge devices, mobile)'
+      },
+      tag: {
+        icon: '🏷️',
+        title: 'TAGConv - Topology Adaptive Graph Convolution',
+        description: 'TAGConv applies fixed-weight polynomial filters up to K hops. Unlike ChebConv, it uses simple powers of the adjacency matrix, making it more interpretable.',
+        formula: 'h\' = Σ_{k=0}^{K} A^k · X · W_k',
+        useCases: '<strong>Node classification</strong> (when you need explainability), <strong>Community detection</strong> (multi-hop clustering), <strong>Influence propagation</strong> (marketing, epidemiology)'
+      }
+    };
+
+    // Update layer explanation display
+    function updateLayerExplanation(layer) {
+      const exp = layerExplanations[layer];
+      if (exp) {
+        document.getElementById('layer-icon').textContent = exp.icon;
+        document.getElementById('layer-title').textContent = exp.title;
+        document.getElementById('layer-description').innerHTML = exp.description + '<br><br><strong style="color: #00d9ff;">Best for:</strong> ' + exp.useCases;
+        document.getElementById('layer-formula').textContent = exp.formula;
+      }
+    }
+
+    // Draw mini graph visualization
+    function drawMiniGraph(canvasId, graph, colorByFeatures = false, features = null) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const width = canvas.width;
+      const height = canvas.height;
+
+      ctx.fillStyle = '#0d111700';
+      ctx.clearRect(0, 0, width, height);
+
+      const numNodes = Math.min(graph.numNodes, 20);
+      const positions = [];
+      const padding = 20;
+
+      for (let i = 0; i < numNodes; i++) {
+        const angle = (2 * Math.PI * i) / numNodes - Math.PI / 2;
+        const radius = Math.min(width, height) / 2 - padding;
+        positions.push({
+          x: width / 2 + radius * Math.cos(angle),
+          y: height / 2 + radius * Math.sin(angle)
+        });
+      }
+
+      // Draw edges
+      ctx.strokeStyle = 'rgba(0, 217, 255, 0.3)';
+      ctx.lineWidth = 1;
+      const edgeIndex = graph.edgeIndex;
+      for (let i = 0; i < Math.min(graph.numEdges / 2, 50); i++) {
+        const src = edgeIndex[i];
+        const dst = edgeIndex[graph.numEdges + i];
+        if (src < numNodes && dst < numNodes) {
+          ctx.beginPath();
+          ctx.moveTo(positions[src].x, positions[src].y);
+          ctx.lineTo(positions[dst].x, positions[dst].y);
+          ctx.stroke();
+        }
+      }
+
+      // Draw nodes with colors based on features
+      for (let i = 0; i < numNodes; i++) {
+        let color = '#00d9ff';
+        if (colorByFeatures && features) {
+          const featureSum = features.data.slice(i * features.shape[1], (i + 1) * features.shape[1])
+            .reduce((a, b) => a + Math.abs(b), 0) / features.shape[1];
+          const intensity = Math.min(1, featureSum / 2);
+          const hue = 180 + intensity * 60; // cyan to purple
+          color = `hsl(${hue}, 80%, ${50 + intensity * 20}%)`;
+        }
+
+        ctx.beginPath();
+        ctx.arc(positions[i].x, positions[i].y, 6, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+      }
+    }
+
+    // Draw schematic visualization for different graph types
+    function drawGraphTypeViz(canvasId, graphType, numNodes) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const radius = Math.min(width, height) / 2 - 30;
+
+      if (graphType === 'heterogeneous') {
+        // Draw multi-colored node clusters for heterogeneous
+        const colors = ['#00d9ff', '#ff6b6b', '#4ecdc4', '#ffe66d'];
+        const types = 3;
+        for (let t = 0; t < types; t++) {
+          const angleOffset = (2 * Math.PI * t) / types;
+          const clusterX = centerX + radius * 0.5 * Math.cos(angleOffset);
+          const clusterY = centerY + radius * 0.5 * Math.sin(angleOffset);
+
+          // Draw cluster nodes
+          for (let i = 0; i < 4; i++) {
+            const angle = (2 * Math.PI * i) / 4 + angleOffset;
+            const x = clusterX + 20 * Math.cos(angle);
+            const y = clusterY + 20 * Math.sin(angle);
+            ctx.beginPath();
+            ctx.arc(x, y, 6, 0, Math.PI * 2);
+            ctx.fillStyle = colors[t];
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255,255,255,0.5)';
+            ctx.stroke();
+          }
+        }
+        // Draw inter-type edges
+        ctx.strokeStyle = 'rgba(255,255,255,0.2)';
+        ctx.setLineDash([3, 3]);
+        ctx.beginPath();
+        ctx.moveTo(centerX - 30, centerY - 20);
+        ctx.lineTo(centerX + 30, centerY - 20);
+        ctx.moveTo(centerX, centerY + 30);
+        ctx.lineTo(centerX - 30, centerY - 20);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      } else if (graphType === 'temporal') {
+        // Draw timeline with nodes
+        ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+        ctx.beginPath();
+        ctx.moveTo(30, centerY);
+        ctx.lineTo(width - 30, centerY);
+        ctx.stroke();
+
+        // Time points
+        const times = [0.2, 0.4, 0.6, 0.8];
+        times.forEach((t, i) => {
+          const x = 30 + t * (width - 60);
+          ctx.beginPath();
+          ctx.arc(x, centerY, 8, 0, Math.PI * 2);
+          ctx.fillStyle = `hsl(${180 + i * 30}, 80%, 60%)`;
+          ctx.fill();
+
+          // Show edge appearing over time
+          if (i > 0) {
+            const prevX = 30 + times[i-1] * (width - 60);
+            ctx.strokeStyle = `rgba(0, 217, 255, ${0.3 + i * 0.2})`;
+            ctx.beginPath();
+            ctx.moveTo(prevX, centerY);
+            ctx.lineTo(x, centerY);
+            ctx.stroke();
+          }
+        });
+
+        // Time arrow
+        ctx.fillStyle = '#888';
+        ctx.font = '10px Arial';
+        ctx.fillText('t=0', 25, centerY + 20);
+        ctx.fillText('t=T', width - 40, centerY + 20);
+      } else if (graphType === 'hypergraph') {
+        // Draw hyperedges as ellipses containing multiple nodes
+        const hyperedges = [
+          { nodes: [[40, 50], [60, 70], [80, 50]], color: 'rgba(0, 217, 255, 0.2)' },
+          { nodes: [[120, 80], [140, 100], [160, 80], [140, 60]], color: 'rgba(255, 107, 107, 0.2)' },
+          { nodes: [[60, 130], [100, 150], [140, 130]], color: 'rgba(78, 205, 196, 0.2)' }
+        ];
+
+        hyperedges.forEach(he => {
+          // Draw ellipse around nodes
+          ctx.fillStyle = he.color;
+          ctx.strokeStyle = he.color.replace('0.2', '0.5');
+          const cx = he.nodes.reduce((s, n) => s + n[0], 0) / he.nodes.length;
+          const cy = he.nodes.reduce((s, n) => s + n[1], 0) / he.nodes.length;
+          ctx.beginPath();
+          ctx.ellipse(cx, cy, 40, 25, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+
+          // Draw nodes
+          he.nodes.forEach(([x, y]) => {
+            ctx.beginPath();
+            ctx.arc(x, y, 5, 0, Math.PI * 2);
+            ctx.fillStyle = '#00d9ff';
+            ctx.fill();
+          });
+        });
+      }
+    }
+
+    // Draw feature heatmap
+    function drawHeatmap(canvasId, tensor, maxRows = 5) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+
+      const rows = Math.min(tensor.shape[0], maxRows);
+      const cols = tensor.shape[1];
+      const cellWidth = canvas.width / cols;
+      const cellHeight = canvas.height / rows;
+
+      // Find min/max for normalization
+      let min = Infinity, max = -Infinity;
+      for (let i = 0; i < rows * cols; i++) {
+        min = Math.min(min, tensor.data[i]);
+        max = Math.max(max, tensor.data[i]);
+      }
+      const range = max - min || 1;
+
+      for (let i = 0; i < rows; i++) {
+        for (let j = 0; j < cols; j++) {
+          const val = (tensor.data[i * cols + j] - min) / range;
+          // Color: blue (low) -> cyan -> yellow -> red (high)
+          const hue = (1 - val) * 240;
+          ctx.fillStyle = `hsl(${hue}, 80%, ${30 + val * 40}%)`;
+          ctx.fillRect(j * cellWidth, i * cellHeight, cellWidth - 1, cellHeight - 1);
+        }
+      }
+    }
+
+    // Training history for visualization
+    const trainingHistory = { loss: [], gradNorm: [], lr: [] };
+    const maxHistoryLength = 50;
+
+    // Draw training progress chart
+    function drawTrainingProgress(canvasId, loss, gradNorm, lr) {
+      // Add to history
+      trainingHistory.loss.push(loss);
+      trainingHistory.gradNorm.push(gradNorm);
+      trainingHistory.lr.push(lr);
+
+      // Keep history bounded
+      if (trainingHistory.loss.length > maxHistoryLength) {
+        trainingHistory.loss.shift();
+        trainingHistory.gradNorm.shift();
+        trainingHistory.lr.shift();
+      }
+
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const width = canvas.width;
+      const height = canvas.height;
+      ctx.clearRect(0, 0, width, height);
+
+      const padding = { left: 35, right: 10, top: 15, bottom: 25 };
+      const chartWidth = width - padding.left - padding.right;
+      const chartHeight = height - padding.top - padding.bottom;
+
+      // Draw axes
+      ctx.strokeStyle = 'rgba(255,255,255,0.3)';
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(padding.left, padding.top);
+      ctx.lineTo(padding.left, height - padding.bottom);
+      ctx.lineTo(width - padding.right, height - padding.bottom);
+      ctx.stroke();
+
+      // Draw grid lines
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      for (let i = 1; i <= 4; i++) {
+        const y = padding.top + (chartHeight * i) / 4;
+        ctx.beginPath();
+        ctx.moveTo(padding.left, y);
+        ctx.lineTo(width - padding.right, y);
+        ctx.stroke();
+      }
+
+      if (trainingHistory.loss.length < 2) {
+        // Show empty state message
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Run training steps to see loss curve', width / 2, height / 2);
+        return;
+      }
+
+      // Normalize and draw loss line
+      const losses = trainingHistory.loss;
+      const maxLoss = Math.max(...losses) * 1.1 || 1;
+      const minLoss = Math.min(...losses) * 0.9;
+      const lossRange = maxLoss - minLoss || 1;
+
+      // Draw loss curve
+      ctx.strokeStyle = '#00d9ff';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      losses.forEach((l, i) => {
+        const x = padding.left + (i / (losses.length - 1)) * chartWidth;
+        const y = padding.top + chartHeight - ((l - minLoss) / lossRange) * chartHeight;
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      });
+      ctx.stroke();
+
+      // Draw points
+      ctx.fillStyle = '#00d9ff';
+      losses.forEach((l, i) => {
+        const x = padding.left + (i / (losses.length - 1)) * chartWidth;
+        const y = padding.top + chartHeight - ((l - minLoss) / lossRange) * chartHeight;
+        ctx.beginPath();
+        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Draw labels
+      ctx.fillStyle = 'rgba(255,255,255,0.7)';
+      ctx.font = '9px monospace';
+      ctx.textAlign = 'right';
+      ctx.fillText(maxLoss.toFixed(2), padding.left - 3, padding.top + 4);
+      ctx.fillText(minLoss.toFixed(2), padding.left - 3, height - padding.bottom);
+
+      ctx.textAlign = 'center';
+      ctx.fillText('Step', width / 2, height - 3);
+      ctx.fillText('1', padding.left, height - 10);
+      ctx.fillText(losses.length.toString(), width - padding.right, height - 10);
+
+      // Legend
+      ctx.fillStyle = '#00d9ff';
+      ctx.textAlign = 'right';
+      ctx.fillText('Loss', width - padding.right, padding.top);
+    }
+
+    // Clear training history
+    window.clearTrainingHistory = function() {
+      trainingHistory.loss = [];
+      trainingHistory.gradNorm = [];
+      trainingHistory.lr = [];
+      const canvas = document.getElementById('train-viz');
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = 'rgba(255,255,255,0.5)';
+        ctx.font = '11px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('Run training steps to see loss curve', canvas.width / 2, canvas.height / 2);
+      }
+    }
+
+    // Draw feature distribution histogram comparing input vs output
+    function drawDistribution(canvasId, inputTensor, outputTensor) {
+      const canvas = document.getElementById(canvasId);
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      const width = canvas.width;
+      const height = canvas.height;
+
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = 'rgba(0,0,0,0.2)';
+      ctx.fillRect(0, 0, width, height);
+
+      // Compute histogram bins
+      const numBins = 20;
+      const inputBins = new Array(numBins).fill(0);
+      const outputBins = new Array(numBins).fill(0);
+
+      // Find global min/max
+      let minVal = Infinity, maxVal = -Infinity;
+      for (let i = 0; i < inputTensor.data.length; i++) {
+        minVal = Math.min(minVal, inputTensor.data[i]);
+        maxVal = Math.max(maxVal, inputTensor.data[i]);
+      }
+      for (let i = 0; i < outputTensor.data.length; i++) {
+        minVal = Math.min(minVal, outputTensor.data[i]);
+        maxVal = Math.max(maxVal, outputTensor.data[i]);
+      }
+
+      const range = maxVal - minVal || 1;
+
+      // Fill bins
+      for (let i = 0; i < inputTensor.data.length; i++) {
+        const bin = Math.min(numBins - 1, Math.floor((inputTensor.data[i] - minVal) / range * numBins));
+        inputBins[bin]++;
+      }
+      for (let i = 0; i < outputTensor.data.length; i++) {
+        const bin = Math.min(numBins - 1, Math.floor((outputTensor.data[i] - minVal) / range * numBins));
+        outputBins[bin]++;
+      }
+
+      // Normalize bins
+      const maxInput = Math.max(...inputBins);
+      const maxOutput = Math.max(...outputBins);
+      const maxCount = Math.max(maxInput, maxOutput) || 1;
+
+      const barWidth = width / numBins;
+      const padding = 5;
+
+      // Draw input histogram (blue, behind)
+      ctx.fillStyle = 'rgba(0, 217, 255, 0.5)';
+      for (let i = 0; i < numBins; i++) {
+        const barHeight = (inputBins[i] / maxCount) * (height - padding * 2);
+        ctx.fillRect(i * barWidth + 1, height - padding - barHeight, barWidth / 2 - 1, barHeight);
+      }
+
+      // Draw output histogram (purple, in front)
+      ctx.fillStyle = 'rgba(139, 92, 246, 0.7)';
+      for (let i = 0; i < numBins; i++) {
+        const barHeight = (outputBins[i] / maxCount) * (height - padding * 2);
+        ctx.fillRect(i * barWidth + barWidth / 2, height - padding - barHeight, barWidth / 2 - 1, barHeight);
+      }
+
+      // Compute stats
+      const inputMean = inputTensor.data.reduce((a, b) => a + b, 0) / inputTensor.data.length;
+      const outputMean = outputTensor.data.reduce((a, b) => a + b, 0) / outputTensor.data.length;
+      const inputStd = Math.sqrt(inputTensor.data.reduce((a, b) => a + (b - inputMean) ** 2, 0) / inputTensor.data.length);
+      const outputStd = Math.sqrt(outputTensor.data.reduce((a, b) => a + (b - outputMean) ** 2, 0) / outputTensor.data.length);
+
+      // Update stats text
+      const statsEl = document.getElementById('dist-stats');
+      if (statsEl) {
+        statsEl.innerHTML = `<span style="color:#00d9ff;">Input: μ=${inputMean.toFixed(2)}, σ=${inputStd.toFixed(2)}</span><br><span style="color:#a78bfa;">Output: μ=${outputMean.toFixed(2)}, σ=${outputStd.toFixed(2)}</span>`;
+      }
+    }
+
+    // Tab switching
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const section = tab.dataset.section;
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        document.querySelectorAll('.section-content').forEach(s => s.classList.remove('active'));
+        tab.classList.add('active');
+        document.getElementById(`section-${section}`).classList.add('active');
+      });
+    });
+
+    // Feature card selection
+    document.querySelectorAll('.feature-card').forEach(card => {
+      card.addEventListener('click', () => {
+        const parent = card.closest('.feature-grid');
+        parent.querySelectorAll('.feature-card').forEach(c => c.classList.remove('active'));
+        card.classList.add('active');
+
+        if (card.dataset.layer) {
+          currentLayer = card.dataset.layer;
+          // Instantly update layer explanation when card is clicked
+          updateLayerExplanation(currentLayer);
+        }
+        if (card.dataset.graph) currentGraph = card.dataset.graph;
+        if (card.dataset.gen) currentGen = card.dataset.gen;
+        if (card.dataset.dataset) currentDataset = card.dataset.dataset;
+        if (card.dataset.adv) currentAdv = card.dataset.adv;
+        if (card.dataset.train) currentTrain = card.dataset.train;
+      });
+    });
+
+    // Initialize layer explanation on page load
+    updateLayerExplanation(currentLayer);
+
+    // Output helper
+    function log(elementId, message, type = '') {
+      const output = document.getElementById(elementId);
+      const span = document.createElement('span');
+      span.className = type;
+      span.textContent = message + '\n';
+      output.appendChild(span);
+      output.scrollTop = output.scrollHeight;
+    }
+
+    function clearOutput(elementId) {
+      document.getElementById(elementId).innerHTML = '';
+    }
+
+    // Layer Demo
+    window.runLayerDemo = async function() {
+      clearOutput('layers-output');
+      const inChannels = parseInt(document.getElementById('layer-in').value);
+      const outChannels = parseInt(document.getElementById('layer-out').value);
+      const numNodes = parseInt(document.getElementById('layer-nodes').value);
+      const heads = parseInt(document.getElementById('layer-heads').value);
+
+      log('layers-output', `Running ${currentLayer.toUpperCase()} Demo`, 'header');
+      log('layers-output', `Input: ${numNodes} nodes, ${inChannels} features`, 'info');
+      log('layers-output', `Output: ${numNodes} nodes, ${outChannels} features`, 'info');
+      log('layers-output', '');
+
+      try {
+        // Create test graph
+        const graph = randomGraph(numNodes, 0.3, inChannels);
+        log('layers-output', `Created graph: ${graph.numNodes} nodes, ${graph.numEdges} edges`, 'data');
+
+        // Create layer
+        let layer;
+        let params = 0;
+        switch (currentLayer) {
+          case 'gcn':
+            layer = new GCNConv({ inChannels, outChannels });
+            params = inChannels * outChannels + outChannels;
+            break;
+          case 'gat':
+            layer = new GATConv({ inChannels, outChannels, heads });
+            params = (inChannels * outChannels + outChannels) * heads * 2;
+            break;
+          case 'sage':
+            layer = new SAGEConv({ inChannels, outChannels });
+            params = inChannels * outChannels * 2 + outChannels;
+            break;
+          case 'gin':
+            layer = new GINConv({ inChannels, outChannels });
+            params = inChannels * outChannels + outChannels * outChannels + outChannels * 2;
+            break;
+          case 'edge':
+            layer = new EdgeConv({ inChannels, outChannels });
+            params = inChannels * 2 * outChannels + outChannels;
+            break;
+          case 'cheb':
+            layer = new ChebConv({ inChannels, outChannels, K: 3 });
+            params = inChannels * outChannels * 3 + outChannels;
+            break;
+          case 'graphconv':
+            layer = new GraphConv({ inChannels, outChannels, numRelations: 1 });
+            params = inChannels * outChannels * 2 + outChannels;
+            break;
+          case 'tag':
+            layer = new TAGConv({ inChannels, outChannels, K: 3 });
+            params = inChannels * outChannels * 4 + outChannels;
+            break;
+        }
+
+        log('layers-output', `Created ${currentLayer.toUpperCase()} layer`, 'success');
+        log('layers-output', `Parameters: ~${params.toLocaleString()}`, 'param');
+
+        // Forward pass
+        const startTime = performance.now();
+        const output = layer.forward(graph);
+        const endTime = performance.now();
+        const elapsed = (endTime - startTime).toFixed(2);
+
+        log('layers-output', '');
+        log('layers-output', `Forward pass completed in ${elapsed}ms`, 'success');
+        log('layers-output', `Output shape: [${output.x.shape.join(', ')}]`, 'data');
+
+        // Update visual pipeline
+        document.getElementById('input-shape').textContent = `[${graph.numNodes}, ${inChannels}]`;
+        document.getElementById('output-shape').textContent = `[${output.numNodes}, ${outChannels}]`;
+        document.getElementById('layer-name-viz').textContent = currentLayer.toUpperCase() + 'Conv';
+        document.getElementById('layer-params-viz').textContent = `~${params.toLocaleString()} params`;
+
+        // Draw input and output graph visualizations
+        drawMiniGraph('input-graph-viz', graph, true, graph.x);
+        drawMiniGraph('output-graph-viz', output, true, output.x);
+
+        // Draw feature heatmaps
+        drawHeatmap('input-heatmap', graph.x);
+        drawHeatmap('output-heatmap', output.x);
+
+        // Draw feature distribution comparison
+        drawDistribution('layer-viz', graph.x, output.x);
+
+        // Sample output values
+        log('layers-output', '');
+        log('layers-output', 'Sample output (first 3 nodes):', 'info');
+        for (let i = 0; i < Math.min(3, numNodes); i++) {
+          const values = [];
+          for (let j = 0; j < Math.min(4, output.x.shape[1]); j++) {
+            values.push(output.x.data[i * output.x.shape[1] + j].toFixed(4));
+          }
+          log('layers-output', `  Node ${i}: [${values.join(', ')}...]`, 'data');
+        }
+
+        // Update stats
+        document.getElementById('layer-params').textContent = params.toLocaleString();
+        document.getElementById('layer-time').textContent = `${elapsed}ms`;
+        document.getElementById('layer-flops').textContent = (params * numNodes).toLocaleString();
+
+      } catch (error) {
+        log('layers-output', `Error: ${error.message}`, 'error');
+        console.error(error);
+      }
+    };
+
+    // Graph Demo
+    window.runGraphDemo = async function() {
+      clearOutput('graphs-output');
+      const numNodes = parseInt(document.getElementById('graph-nodes').value);
+      const nodeTypes = parseInt(document.getElementById('graph-node-types').value);
+      const timeRange = parseInt(document.getElementById('graph-time-range').value);
+      const hyperedgeSize = parseInt(document.getElementById('graph-hyperedge-size').value);
+
+      log('graphs-output', `Creating ${currentGraph} Graph`, 'header');
+      log('graphs-output', '');
+
+      try {
+        let graph;
+        let numEdges = 0;
+        let density = 0;
+
+        switch (currentGraph) {
+          case 'homogeneous':
+            graph = randomGraph(numNodes, 0.2, 8);
+            numEdges = graph.numEdges / 2;
+            density = (2 * numEdges / (numNodes * (numNodes - 1))).toFixed(4);
+            log('graphs-output', `Created GraphData with ${numNodes} nodes`, 'success');
+            log('graphs-output', `Edges: ${numEdges}`, 'data');
+            log('graphs-output', `Features: ${graph.numFeatures}`, 'data');
+            break;
+
+          case 'heterogeneous':
+            const nodeStores = {};
+            const edgeStores = {};
+            const nodesPerType = Math.floor(numNodes / nodeTypes);
+
+            for (let t = 0; t < nodeTypes; t++) {
+              nodeStores[`type_${t}`] = {
+                numNodes: nodesPerType,
+                x: new Tensor(new Float32Array(nodesPerType * 8).map(() => Math.random()), [nodesPerType, 8])
+              };
+            }
+
+            // Create edges between types
+            for (let t1 = 0; t1 < nodeTypes; t1++) {
+              for (let t2 = t1; t2 < nodeTypes; t2++) {
+                const edgeCount = Math.floor(numNodes * 0.5);
+                const sources = new Uint32Array(edgeCount);
+                const targets = new Uint32Array(edgeCount);
+                for (let i = 0; i < edgeCount; i++) {
+                  sources[i] = Math.floor(Math.random() * nodesPerType);
+                  targets[i] = Math.floor(Math.random() * nodesPerType);
+                }
+                edgeStores[`type_${t1}__to__type_${t2}`] = {
+                  edgeIndex: new Uint32Array([...sources, ...targets]),
+                  numEdges: edgeCount
+                };
+                numEdges += edgeCount;
+              }
+            }
+
+            graph = new HeteroGraphData({ nodeStores, edgeStores });
+            log('graphs-output', `Created HeteroGraphData`, 'success');
+            log('graphs-output', `Node types: ${nodeTypes}`, 'data');
+            log('graphs-output', `Edge types: ${Object.keys(edgeStores).length}`, 'data');
+            log('graphs-output', `Total edges: ${numEdges}`, 'data');
+            density = '-';
+            break;
+
+          case 'temporal':
+            const edges = [];
+            for (let i = 0; i < numNodes * 2; i++) {
+              edges.push({
+                src: Math.floor(Math.random() * numNodes),
+                dst: Math.floor(Math.random() * numNodes),
+                t: Math.random() * timeRange,
+                features: new Float32Array([Math.random(), Math.random()])
+              });
+            }
+            numEdges = edges.length;
+
+            graph = createTemporalGraph(numNodes, edges.map(e => [e.src, e.dst, e.t]), undefined, 8);
+            log('graphs-output', `Created TemporalGraphData`, 'success');
+            log('graphs-output', `Time range: 0 - ${timeRange}`, 'data');
+            log('graphs-output', `Temporal edges: ${numEdges}`, 'data');
+            density = '-';
+            break;
+
+          case 'hypergraph':
+            const hyperedges = [];
+            const numHyperedges = Math.floor(numNodes / 2);
+            for (let i = 0; i < numHyperedges; i++) {
+              const nodes = [];
+              const size = Math.floor(Math.random() * (hyperedgeSize - 1)) + 2;
+              for (let j = 0; j < size; j++) {
+                nodes.push(Math.floor(Math.random() * numNodes));
+              }
+              hyperedges.push({ nodes: [...new Set(nodes)] });
+            }
+
+            graph = createHypergraph(numNodes, hyperedges.map(h => h.nodes), undefined, 8);
+            log('graphs-output', `Created HypergraphData`, 'success');
+            log('graphs-output', `Hyperedges: ${numHyperedges}`, 'data');
+            log('graphs-output', `Avg hyperedge size: ${hyperedgeSize}`, 'data');
+            numEdges = numHyperedges;
+            density = '-';
+            break;
+        }
+
+        // Update stats
+        document.getElementById('graph-n').textContent = numNodes;
+        document.getElementById('graph-e').textContent = numEdges;
+        document.getElementById('graph-density').textContent = density;
+
+        // Draw visualization
+        if (currentGraph === 'homogeneous') {
+          drawMiniGraph('graphs-viz', graph);
+        } else {
+          // For non-homogeneous graphs, draw a schematic representation
+          drawGraphTypeViz('graphs-viz', currentGraph, numNodes);
+        }
+
+        log('graphs-output', '', '');
+        log('graphs-output', 'Graph created successfully!', 'success');
+
+      } catch (error) {
+        log('graphs-output', `Error: ${error.message}`, 'error');
+        console.error(error);
+      }
+    };
+
+    // Generation Demo
+    window.runGenDemo = async function() {
+      clearOutput('gen-output');
+      const numNodes = parseInt(document.getElementById('gen-nodes').value);
+      const prob = parseFloat(document.getElementById('gen-prob').value);
+      const m = parseInt(document.getElementById('gen-m').value);
+      const communities = parseInt(document.getElementById('gen-communities').value);
+      const seed = parseInt(document.getElementById('gen-seed').value);
+
+      log('gen-output', `Generating ${currentGen} Graph`, 'header');
+      log('gen-output', `Nodes: ${numNodes}, Seed: ${seed}`, 'info');
+      log('gen-output', '');
+
+      try {
+        let graph;
+        const startTime = performance.now();
+
+        switch (currentGen) {
+          case 'erdos-renyi':
+            graph = erdosRenyi({ numNodes, p: prob, seed, featureDim: 4 });
+            log('gen-output', `Edge probability p = ${prob}`, 'param');
+            break;
+          case 'barabasi-albert':
+            graph = barabasiAlbert({ numNodes, m, seed, featureDim: 4 });
+            log('gen-output', `Edges per new node m = ${m}`, 'param');
+            break;
+          case 'watts-strogatz':
+            graph = wattsStrogatz({ numNodes, k: 4, p: 0.3, seed, featureDim: 4 });
+            log('gen-output', `k = 4, beta = 0.3`, 'param');
+            break;
+          case 'sbm':
+            const sizes = Array(communities).fill(Math.floor(numNodes / communities));
+            const pMatrix = [];
+            for (let i = 0; i < communities; i++) {
+              const row = [];
+              for (let j = 0; j < communities; j++) {
+                row.push(i === j ? 0.5 : 0.05);
+              }
+              pMatrix.push(row);
+            }
+            graph = stochasticBlockModel({ blockSizes: sizes, probMatrix: pMatrix, seed, featureDim: 4 });
+            log('gen-output', `Communities: ${communities}`, 'param');
+            log('gen-output', `Intra-prob: 0.5, Inter-prob: 0.05`, 'param');
+            break;
+          case 'lattice':
+            const dim = Math.ceil(Math.sqrt(numNodes));
+            graph = latticeGraph({ dims: [dim, dim], featureDim: 4 });
+            log('gen-output', `Dimensions: ${dim} x ${dim}`, 'param');
+            break;
+          case 'tree':
+            graph = treeGraph({ numNodes, type: 'random', seed, featureDim: 4 });
+            log('gen-output', `Type: random`, 'param');
+            break;
+          case 'complete':
+            graph = completeGraph({ numNodes: Math.min(numNodes, 50), featureDim: 4 });
+            log('gen-output', `K_${Math.min(numNodes, 50)} complete graph`, 'param');
+            break;
+          case 'bipartite':
+            graph = bipartiteGraph({ n1: Math.floor(numNodes / 2), n2: Math.ceil(numNodes / 2), p: prob, seed, featureDim: 4 });
+            log('gen-output', `Sets: ${Math.floor(numNodes / 2)} + ${Math.ceil(numNodes / 2)}`, 'param');
+            break;
+        }
+
+        const elapsed = (performance.now() - startTime).toFixed(2);
+
+        log('gen-output', '', '');
+        log('gen-output', `Generated in ${elapsed}ms`, 'success');
+        log('gen-output', `Nodes: ${graph.numNodes}`, 'data');
+        log('gen-output', `Edges: ${graph.numEdges / 2}`, 'data');
+        log('gen-output', `Features: ${graph.numFeatures}`, 'data');
+
+        // Draw simple visualization
+        drawGraphViz(graph, 'gen-viz');
+
+      } catch (error) {
+        log('gen-output', `Error: ${error.message}`, 'error');
+        console.error(error);
+      }
+    };
+
+    // Dataset Demo
+    window.runDatasetDemo = async function() {
+      clearOutput('dataset-output');
+      const output = document.getElementById('dataset-output');
+
+      function log(msg) {
+        output.textContent += msg + '\n';
+      }
+
+      try {
+        log(`Loading ${currentDataset} dataset...`);
+        log('');
+
+        let data, info;
+
+        switch(currentDataset) {
+          case 'karate':
+            data = KarateClub.load();
+            info = KarateClub.info();
+            log('📊 Zachary\'s Karate Club Dataset');
+            log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            log('Classic social network from 1977 showing');
+            log('friendships in a university karate club.');
+            log('');
+            log(`Nodes: ${info.numNodes} members`);
+            log(`Edges: ${info.numEdges} friendships`);
+            log(`Classes: ${info.numClasses} factions`);
+            log('  • Faction 0: Mr. Hi (instructor)');
+            log('  • Faction 1: John A. (administrator)');
+            log('');
+            log('Notable members:');
+            log(`  Node 0: ${data.nodeNames[0]} (leader)`);
+            log(`  Node 33: ${data.nodeNames[33]} (leader)`);
+
+            // Update stats
+            document.getElementById('ds-nodes').textContent = info.numNodes;
+            document.getElementById('ds-edges').textContent = info.numEdges;
+            document.getElementById('ds-features').textContent = data.graph.numFeatures;
+            document.getElementById('ds-classes').textContent = info.numClasses;
+
+            // Visualize
+            visualizeDataset(data.graph, data.labels);
+            break;
+
+          case 'cora':
+            info = CoraDataset.info();
+            data = CoraDataset.load(0.1, 42); // 10% scale for demo
+            log('📚 Cora Dataset (Synthetic)');
+            log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            log('Citation network of ML papers.');
+            log('');
+            log('Full dataset statistics:');
+            log(`  Nodes: ${info.numNodes} papers`);
+            log(`  Edges: ${info.numEdges} citations`);
+            log(`  Features: ${info.numFeatures} words (bag-of-words)`);
+            log(`  Classes: ${info.numClasses} categories`);
+            log('');
+            log('Categories: Neural Networks, Rule Learning,');
+            log('  Reinforcement Learning, Probabilistic Methods,');
+            log('  Theory, Genetic Algorithms, Case Based');
+            log('');
+            log(`Demo sample: ${data.info.numNodes} nodes, ${data.info.numEdges} edges`);
+
+            document.getElementById('ds-nodes').textContent = info.numNodes;
+            document.getElementById('ds-edges').textContent = info.numEdges;
+            document.getElementById('ds-features').textContent = info.numFeatures;
+            document.getElementById('ds-classes').textContent = info.numClasses;
+
+            visualizeDataset(data.graph, data.labels, info.numClasses);
+            break;
+
+          case 'citeseer':
+            info = CiteseerDataset.info();
+            data = CiteseerDataset.load(0.1, 42);
+            log('📖 Citeseer Dataset (Synthetic)');
+            log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            log('Citation network of CS papers.');
+            log('');
+            log('Full dataset statistics:');
+            log(`  Nodes: ${info.numNodes} papers`);
+            log(`  Edges: ${info.numEdges} citations`);
+            log(`  Features: ${info.numFeatures} words`);
+            log(`  Classes: ${info.numClasses} areas`);
+            log('');
+            log('Research areas:');
+            log('  Agents, AI, Databases,');
+            log('  Information Retrieval, ML, HCI');
+            log('');
+            log(`Demo sample: ${data.info.numNodes} nodes, ${data.info.numEdges} edges`);
+
+            document.getElementById('ds-nodes').textContent = info.numNodes;
+            document.getElementById('ds-edges').textContent = info.numEdges;
+            document.getElementById('ds-features').textContent = info.numFeatures;
+            document.getElementById('ds-classes').textContent = info.numClasses;
+
+            visualizeDataset(data.graph, data.labels, info.numClasses);
+            break;
+
+          case 'pubmed':
+            info = PubMedDataset.info();
+            data = PubMedDataset.load(0.05, 42); // 5% for large dataset
+            log('🏥 PubMed Dataset (Synthetic)');
+            log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━');
+            log('Citation network of diabetes papers.');
+            log('');
+            log('Full dataset statistics:');
+            log(`  Nodes: ${info.numNodes.toLocaleString()} papers`);
+            log(`  Edges: ${info.numEdges.toLocaleString()} citations`);
+            log(`  Features: ${info.numFeatures} TF-IDF words`);
+            log(`  Classes: ${info.numClasses} types`);
+            log('');
+            log('Diabetes categories:');
+            log('  Type 1, Type 2, Experimental');
+            log('');
+            log(`Demo sample: ${data.info.numNodes} nodes, ${data.info.numEdges} edges`);
+
+            document.getElementById('ds-nodes').textContent = info.numNodes.toLocaleString();
+            document.getElementById('ds-edges').textContent = info.numEdges.toLocaleString();
+            document.getElementById('ds-features').textContent = info.numFeatures;
+            document.getElementById('ds-classes').textContent = info.numClasses;
+
+            visualizeDataset(data.graph, data.labels, info.numClasses);
+            break;
+        }
+
+        log('');
+        log('✅ Dataset loaded successfully!');
+
+      } catch (error) {
+        log(`❌ Error: ${error.message}`);
+        console.error(error);
+      }
+    };
+
+    // Dataset Visualization
+    function visualizeDataset(graph, labels, numClasses = 2) {
+      const canvas = document.getElementById('dataset-viz');
+      if (!canvas) return;
+
+      const ctx = canvas.getContext('2d');
+      const width = canvas.width;
+      const height = canvas.height;
+
+      ctx.fillStyle = 'rgba(0,0,0,0.3)';
+      ctx.fillRect(0, 0, width, height);
+
+      const numNodes = graph.numNodes;
+      const maxNodes = Math.min(numNodes, 100); // Limit for visualization
+
+      // Color palette for classes
+      const colors = [
+        '#00d4ff', '#ff6b6b', '#4ecdc4', '#45b7d1',
+        '#96ceb4', '#ffeaa7', '#dfe6e9'
+      ];
+
+      // Generate positions using force-directed-like layout
+      const positions = [];
+      const centerX = width / 2;
+      const centerY = height / 2;
+      const radius = Math.min(width, height) * 0.35;
+
+      // Arrange nodes by class in clusters
+      const classAngles = {};
+      for (let c = 0; c < numClasses; c++) {
+        classAngles[c] = (2 * Math.PI * c) / numClasses;
+      }
+
+      for (let i = 0; i < maxNodes; i++) {
+        const label = labels[i] || 0;
+        const baseAngle = classAngles[label] || 0;
+        const angleOffset = (Math.random() - 0.5) * (Math.PI / numClasses);
+        const r = radius * (0.5 + Math.random() * 0.5);
+
+        positions.push({
+          x: centerX + r * Math.cos(baseAngle + angleOffset),
+          y: centerY + r * Math.sin(baseAngle + angleOffset),
+          label: label
+        });
+      }
+
+      // Draw edges (sample for performance)
+      ctx.strokeStyle = 'rgba(255,255,255,0.1)';
+      ctx.lineWidth = 0.5;
+
+      const edgeIndex = graph.edgeIndex;
+      const numEdges = graph.numEdges;
+      const edgeSample = Math.min(numEdges, 200);
+
+      for (let e = 0; e < edgeSample; e++) {
+        const src = edgeIndex[e];
+        const tgt = edgeIndex[e + numEdges];
+
+        if (src < maxNodes && tgt < maxNodes) {
+          ctx.beginPath();
+          ctx.moveTo(positions[src].x, positions[src].y);
+          ctx.lineTo(positions[tgt].x, positions[tgt].y);
+          ctx.stroke();
+        }
+      }
+
+      // Draw nodes
+      for (let i = 0; i < maxNodes; i++) {
+        const pos = positions[i];
+        const color = colors[pos.label % colors.length];
+
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 3, 0, Math.PI * 2);
+        ctx.fillStyle = color;
+        ctx.fill();
+      }
+
+      // Draw legend
+      ctx.font = '10px monospace';
+      for (let c = 0; c < Math.min(numClasses, 4); c++) {
+        ctx.fillStyle = colors[c];
+        ctx.fillRect(5, 5 + c * 15, 10, 10);
+        ctx.fillStyle = '#fff';
+        ctx.fillText(`Class ${c}`, 20, 13 + c * 15);
+      }
+    }
+
+    // Advanced Demo
+    window.runAdvDemo = async function() {
+      clearOutput('adv-output');
+      const numNodes = parseInt(document.getElementById('adv-nodes').value);
+      const batchSize = parseInt(document.getElementById('adv-batch').value);
+      const neighbors = parseInt(document.getElementById('adv-neighbors').value);
+      const bits = parseInt(document.getElementById('adv-bits').value);
+
+      log('adv-output', `Running ${currentAdv} Demo`, 'header');
+      log('adv-output', '');
+
+      try {
+        const graph = randomGraph(numNodes, Math.min(10 / numNodes, 0.5), 16);
+        log('adv-output', `Created graph: ${numNodes} nodes, ${graph.numEdges} edges`, 'data');
+
+        let startTime, elapsed, memoryUsed = 0, speedup = 1;
+
+        switch (currentAdv) {
+          case 'minibatch':
+            log('adv-output', '', '');
+            log('adv-output', 'Testing Neighbor Sampling...', 'info');
+
+            const sampler = new NeighborSampler({
+              numNeighbors: [neighbors, neighbors]
+            });
+
+            startTime = performance.now();
+            const seeds = Array.from({ length: batchSize }, () => Math.floor(Math.random() * numNodes));
+            const subgraph = sampler.sample(graph, seeds);
+            elapsed = performance.now() - startTime;
+
+            log('adv-output', `Sampled ${subgraph.numNodes} nodes from ${batchSize} seeds`, 'success');
+            log('adv-output', `Sampling layers: 2 x ${neighbors} neighbors`, 'param');
+            speedup = (numNodes / subgraph.numNodes).toFixed(1);
+            break;
+
+          case 'memory':
+            log('adv-output', '', '');
+            log('adv-output', 'Testing Memory Pool...', 'info');
+
+            const pool = new MemoryPool({ trackStats: true });
+
+            startTime = performance.now();
+            const buffers = [];
+            for (let i = 0; i < 100; i++) {
+              buffers.push(pool.acquire(Float32Array, 10000));
+            }
+            for (const buf of buffers) {
+              pool.release(buf);
+            }
+            elapsed = performance.now() - startTime;
+
+            log('adv-output', `Allocated/released 100 buffers in ${elapsed.toFixed(2)}ms`, 'success');
+            for (let i = 0; i < 100; i++) pool.release(pool.acquire(Float32Array, 10000));
+            log('adv-output', `Buffers reused: ${pool.getStats().reuses} of ${pool.getStats().reuses + pool.getStats().allocations} requests`, 'data');
+            memoryUsed = (pool.getStats().totalBytesPooled / 1024 / 1024).toFixed(2);
+            pool.dispose();
+            break;
+
+          case 'lazy':
+            log('adv-output', '', '');
+            log('adv-output', 'Testing Lazy Evaluation...', 'info');
+
+            const t1 = new Tensor(new Float32Array(1000).fill(1), [100, 10]);
+            const t2 = new Tensor(new Float32Array(1000).fill(2), [100, 10]);
+
+            startTime = performance.now();
+            const lazyA = lazy(t1);
+            const lazyB = lazy(t2);
+            const lazyC = lazyA.add(lazyB);
+            const lazyD = lazyC.mul(lazyA);
+
+            // Deferred until materialize
+            const result = lazyD.materialize();
+            elapsed = performance.now() - startTime;
+
+            log('adv-output', `Built computation graph with 4 operations`, 'success');
+            log('adv-output', `Materialized result: [${result.shape.join(', ')}]`, 'data');
+            break;
+
+          case 'streaming':
+            log('adv-output', '', '');
+            log('adv-output', 'Testing Streaming Inference...', 'info');
+
+            // StreamingInference passes each chunk's node features (not its edges) to the
+            // model, so it works with feature models such as Linear, not with graph layers.
+            const layer = new Linear({ inFeatures: graph.numFeatures, outFeatures: 8 });
+            const streaming = new StreamingInference(layer, { chunkSize: 100 });
+
+            startTime = performance.now();
+            let processed = 0;
+            for await (const chunk of streaming.processGraphStreaming(graph)) {
+              processed += chunk.nodeIndices.length;
+            }
+            elapsed = performance.now() - startTime;
+
+            log('adv-output', `Processed ${processed} nodes in chunks`, 'success');
+            log('adv-output', `Chunk size: 100 nodes`, 'param');
+            break;
+
+          case 'compression':
+            log('adv-output', '', '');
+            log('adv-output', 'Testing Graph Compression...', 'info');
+
+            const originalSize = graph.x.data.byteLength + graph.edgeIndex.byteLength;
+
+            startTime = performance.now();
+            const compressed = compressGraph(graph, {
+              quantizationBits: [8, 16, 32].includes(bits) ? bits : 8,
+              enableDeltaEncoding: true
+            });
+            elapsed = performance.now() - startTime;
+
+            const compressedSize = compressed.stats.compressedMemory;
+            const ratio = (originalSize / compressedSize).toFixed(2);
+
+            log('adv-output', `Original size: ${(originalSize / 1024).toFixed(2)} KB`, 'data');
+            log('adv-output', `Compressed size: ${(compressedSize / 1024).toFixed(2)} KB`, 'data');
+            log('adv-output', `Compression ratio: ${ratio}x`, 'success');
+            speedup = ratio;
+            memoryUsed = (compressedSize / 1024).toFixed(2);
+            break;
+
+          case 'transfer':
+            log('adv-output', '', '');
+            log('adv-output', 'Testing Transfer Learning...', 'info');
+
+            const baseModel = new Sequential([
+              new Linear({ inFeatures: 16, outFeatures: 32 }),
+              new ReLU(),
+              new Linear({ inFeatures: 32, outFeatures: 8 })
+            ]);
+
+            startTime = performance.now();
+            // Freeze first layer
+            baseModel.freezeByName(/^0$/);
+            elapsed = performance.now() - startTime;
+
+            log('adv-output', `Frozen layer 0 (${16 * 32 + 32} params)`, 'success');
+            log('adv-output', `Trainable params: ${baseModel.numTrainableParameters()} of ${baseModel.numParameters()}`, 'data');
+            break;
+        }
+
+        // Update stats
+        document.getElementById('adv-time').textContent = `${elapsed?.toFixed(2) || 0}ms`;
+        document.getElementById('adv-memory').textContent = memoryUsed ? `${memoryUsed}MB` : '-';
+        document.getElementById('adv-ratio').textContent = `${speedup}x`;
+
+        // Visualize the graph (using first 20 nodes as a sample)
+        drawMiniGraph('adv-viz', graph);
+
+      } catch (error) {
+        log('adv-output', `Error: ${error.message}`, 'error');
+        console.error(error);
+      }
+    };
+
+    // Training Demo
+    window.runTrainDemo = async function() {
+      clearOutput('train-output');
+      const lossType = document.getElementById('train-loss').value;
+      const optType = document.getElementById('train-opt').value;
+      const lr = parseFloat(document.getElementById('train-lr').value);
+      const schedulerType = document.getElementById('train-scheduler').value;
+
+      log('train-output', `Testing Training Components`, 'header');
+      log('train-output', `Loss: ${lossType}, Optimizer: ${optType}, LR: ${lr}`, 'info');
+      log('train-output', '');
+
+      try {
+        // Create simple model
+        const linear = new Linear({ inFeatures: 16, outFeatures: 4 });
+        const variables = [];
+        for (const [name, param] of linear._parameters) {
+          const v = new Variable(param.tensor, { requiresGrad: true, name });
+          variables.push(v);
+        }
+
+        // Create optimizer
+        let optimizer;
+        switch (optType) {
+          case 'adam': optimizer = new Adam(variables, { lr }); break;
+          case 'sgd': optimizer = new SGD(variables, { lr, momentum: 0.9 }); break;
+          case 'adagrad': optimizer = new Adagrad(variables, { lr }); break;
+          case 'rmsprop': optimizer = new RMSprop(variables, { lr }); break;
+        }
+
+        // Create scheduler
+        let scheduler = null;
+        switch (schedulerType) {
+          case 'step': scheduler = new StepLR(optimizer, 10, 0.1); break;
+          case 'exponential': scheduler = new ExponentialLR(optimizer, 0.95); break;
+          case 'cosine': scheduler = new CosineAnnealingLR(optimizer, 100); break;
+        }
+
+        // Create fake data
+        const input = new Tensor(new Float32Array(32 * 16).map(() => Math.random()), [32, 16]);
+        const inputVar = new Variable(input, { requiresGrad: false });
+
+        // Forward pass - use Linear layer properly
+        // Linear weights are [outFeatures, inFeatures] = [4, 16]
+        // For matmul: input [32, 16] @ weights.T [16, 4] = output [32, 4]
+        const weightT = variables[0].transpose();  // Transpose weight: [4, 16] -> [16, 4]
+        const output = inputVar.matmul(weightT);  // [32, 16] @ [16, 4] = [32, 4]
+
+        // Compute loss
+        let loss;
+        const labels = Array.from({ length: 32 }, () => Math.floor(Math.random() * 4));
+
+        switch (lossType) {
+          case 'crossEntropy':
+            loss = crossEntropyLoss(output, labels);
+            break;
+          case 'mse':
+            const targets = new Variable(
+              new Tensor(new Float32Array(32 * 4).map(() => Math.random()), [32, 4]),
+              { requiresGrad: false }
+            );
+            loss = mseLoss(output, targets);
+            break;
+          case 'bce':
+            const bceTargets = new Variable(
+              new Tensor(new Float32Array(32 * 4).map(() => Math.random()), [32, 4]),
+              { requiresGrad: false }
+            );
+            loss = binaryCrossEntropyLoss(output.sigmoid(), bceTargets);
+            break;
+          case 'contrastive':
+            const anchor = new Variable(new Tensor(new Float32Array(16 * 8).map(() => Math.random()), [16, 8]), { requiresGrad: true });
+            const positive = new Variable(new Tensor(new Float32Array(16 * 8).map(() => Math.random()), [16, 8]), { requiresGrad: false });
+            // labels: 0 = similar pair, 1 = dissimilar pair
+            loss = contrastiveLoss(anchor, positive, Array.from({ length: 16 }, (_, i) => i % 2));
+            break;
+          case 'triplet':
+            const a = new Variable(new Tensor(new Float32Array(16 * 8).map(() => Math.random()), [16, 8]), { requiresGrad: true });
+            const p = new Variable(new Tensor(new Float32Array(16 * 8).map(() => Math.random()), [16, 8]), { requiresGrad: false });
+            const n = new Variable(new Tensor(new Float32Array(16 * 8).map(() => Math.random()), [16, 8]), { requiresGrad: false });
+            loss = tripletMarginLoss(a, p, n);
+            break;
+        }
+
+        const lossVal = loss.data.data[0];
+        log('train-output', `Loss value: ${lossVal.toFixed(6)}`, 'data');
+
+        // Backward pass
+        loss.backward();
+
+        // Compute gradient norm
+        let gradNorm = 0;
+        for (const v of variables) {
+          if (v.grad) {
+            for (const g of v.grad.data) {
+              gradNorm += g * g;
+            }
+          }
+        }
+        gradNorm = Math.sqrt(gradNorm);
+        log('train-output', `Gradient norm: ${gradNorm.toFixed(6)}`, 'data');
+
+        // Optimizer step
+        optimizer.stepOptimizer();
+        log('train-output', '', '');
+        log('train-output', `Optimizer step completed`, 'success');
+
+        // Scheduler step
+        let currentLR = lr;
+        if (scheduler) {
+          scheduler.step();
+          currentLR = scheduler.currentLr;
+          log('train-output', `Scheduler step: LR = ${currentLR.toFixed(6)}`, 'param');
+        }
+
+        // Update stats
+        document.getElementById('train-loss-val').textContent = lossVal.toFixed(4);
+        document.getElementById('train-grad-norm').textContent = gradNorm.toFixed(4);
+        document.getElementById('train-lr-val').textContent = currentLR.toFixed(6);
+
+        // Update training progress visualization
+        drawTrainingProgress('train-viz', lossVal, gradNorm, currentLR);
+
+      } catch (error) {
+        log('train-output', `Error: ${error.message}`, 'error');
+        console.error(error);
+      }
+    };
+
+    // Simple graph visualization
+    function drawGraphViz(graph, canvasId) {
+      const canvas = document.getElementById(canvasId);
+      const ctx = canvas.getContext('2d');
+      const rect = canvas.getBoundingClientRect();
+
+      canvas.width = rect.width * window.devicePixelRatio;
+      canvas.height = rect.height * window.devicePixelRatio;
+      ctx.scale(window.devicePixelRatio, window.devicePixelRatio);
+
+      const width = rect.width;
+      const height = rect.height;
+      const padding = 30;
+
+      ctx.fillStyle = '#0d1117';
+      ctx.fillRect(0, 0, width, height);
+
+      const numNodes = Math.min(graph.numNodes, 100);
+
+      // Generate positions using circular layout
+      const positions = [];
+      for (let i = 0; i < numNodes; i++) {
+        const angle = (2 * Math.PI * i) / numNodes;
+        const radius = Math.min(width, height) / 2 - padding;
+        positions.push({
+          x: width / 2 + radius * Math.cos(angle),
+          y: height / 2 + radius * Math.sin(angle)
+        });
+      }
+
+      // Draw edges
+      ctx.strokeStyle = 'rgba(0, 217, 255, 0.2)';
+      ctx.lineWidth = 1;
+
+      const edgeIndex = graph.edgeIndex;
+      const numEdges = Math.min(graph.numEdges, 500);
+      for (let i = 0; i < numEdges / 2; i++) {
+        const src = edgeIndex[i];
+        const dst = edgeIndex[graph.numEdges + i];
+        if (src < numNodes && dst < numNodes) {
+          ctx.beginPath();
+          ctx.moveTo(positions[src].x, positions[src].y);
+          ctx.lineTo(positions[dst].x, positions[dst].y);
+          ctx.stroke();
+        }
+      }
+
+      // Draw nodes
+      for (let i = 0; i < numNodes; i++) {
+        ctx.beginPath();
+        ctx.arc(positions[i].x, positions[i].y, 4, 0, Math.PI * 2);
+        ctx.fillStyle = '#00d9ff';
+        ctx.fill();
+      }
+    }
+
+    // Initial state
+    log('layers-output', 'Ready! Click "Run Demo" to test a layer.', 'info');
+
+  </script>
+</body>
+</html>

@@ -12,6 +12,7 @@ export default defineConfig({
         main: resolve(__dirname, 'examples/index.html'),
         demos: resolve(__dirname, 'examples/demos.html'),
         dashboard: resolve(__dirname, 'examples/training-dashboard.html'),
+        explorer: resolve(__dirname, 'examples/features-explorer.html'),
       },
     },
   },

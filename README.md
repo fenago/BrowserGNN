@@ -62,7 +62,7 @@ We conducted extensive research to verify BrowserGNN's novelty:
 - **Training Support** - GCNConv, GATConv, SAGEConv and GINConv train through the `Trainer` with SGD, Adam, Adagrad or RMSprop and a cross-entropy or binary cross-entropy loss. Not everything in the library trains: see [What trains](#what-trains)
 - **Model Zoo** - Pre-built education-focused models for learning analytics
 - **Model Serialization** - Save and load models to JSON or browser storage
-- **WASM Optimized** - 8x loop-unrolled kernels for high performance
+- **Optimized kernels** - 8x loop-unrolled JavaScript kernels (the backend is named `wasm`, but no WebAssembly module is loaded yet)
 - **WebGPU Ready** - GPU-accelerated inference via compute shaders
 - **Developer Friendly** - Familiar PyTorch Geometric-inspired API
 - **Fully Typed** - Complete TypeScript definitions
@@ -77,13 +77,43 @@ We conducted extensive research to verify BrowserGNN's novelty:
 
 ## Supported Layers
 
-| Layer | Description | Paper | Status |
-|-------|-------------|-------|--------|
-| **GCNConv** | Graph Convolutional Network | [Kipf & Welling 2017](https://arxiv.org/abs/1609.02907) | ✅ Ready |
-| **GATConv** | Graph Attention Network | [Velickovic et al. 2018](https://arxiv.org/abs/1710.10903) | ✅ Ready |
-| **SAGEConv** | GraphSAGE | [Hamilton et al. 2017](https://arxiv.org/abs/1706.02216) | ✅ Ready |
-| **GINConv** | Graph Isomorphism Network | [Xu et al. 2019](https://arxiv.org/abs/1810.00826) | ✅ Ready |
-| EdgeConv | Dynamic Graph CNN | [Wang et al. 2019](https://arxiv.org/abs/1801.07829) | 🔄 Coming Soon |
+What each layer does today. "Runs" means the forward pass works. "Trains" means it has a backward pass and works with the `Trainer`. "Tested by value" means its output (and gradients, where it trains) is compared with numbers from an independent float64 reference, not only checked for shape.
+
+| Layer | Paper | Runs | Trains | Tested by value |
+|-------|-------|------|--------|-----------------|
+| **GCNConv** | [Kipf & Welling 2017](https://arxiv.org/abs/1609.02907) | Yes | Yes | Forward and gradients |
+| **GATConv** | [Velickovic et al. 2018](https://arxiv.org/abs/1710.10903) | Yes | Yes | Forward and gradients |
+| **SAGEConv** | [Hamilton et al. 2017](https://arxiv.org/abs/1706.02216) | Yes | Yes | Forward and gradients |
+| **GINConv** | [Xu et al. 2019](https://arxiv.org/abs/1810.00826) | Yes | Yes | Forward and gradients |
+| **ChebConv** | [Defferrard et al. 2016](https://arxiv.org/abs/1606.09375) | Yes | No | Forward (`sym` and `rw`, K = 1 to 4) |
+| **EdgeConv** | [Wang et al. 2019](https://arxiv.org/abs/1801.07829) | Yes | No | Forward (`max`, `mean`, `sum`) |
+| **TAGConv** | [Du et al. 2017](https://arxiv.org/abs/1710.10370) | Yes | No | Forward |
+| **GraphConv** (relational GCN) | [Schlichtkrull et al. 2018](https://arxiv.org/abs/1703.06103) | Yes | No | Forward (`mean`, `sum`, `max`, basis decomposition) |
+| **TopKPool** | [Gao & Ji 2019](https://arxiv.org/abs/1905.05178) | Yes | No | Scores, kept nodes, features and edges |
+| **GlobalPool** (mean, max, sum, attention) | - | Yes | Not applicable (no weights) | All four, single graph and batch |
+| HeteroConv, HeteroLinear, RGCNConv | - | Experimental | No | No |
+| TGAT, TGNMemory, TGN | - | Experimental | No | No |
+| HGNNConv, HyperGCN, AllSetConv, UniGNNConv | - | Experimental | No | No |
+
+Notes:
+
+- **A layer that does not train fails loudly.** Putting one in a `GNNModel` and calling `Trainer.train()` throws an error that names the layer, instead of running without learning. This is tested for ChebConv, EdgeConv, TAGConv, GraphConv and TopKPool.
+- **Experimental** layers were written for 0.6.0 but were not in the published 0.6.0 build. They are exported now so the work is available, but they have no tests and have not been checked against a reference. Do not rely on their numbers yet.
+- Reference values come from NumPy float64 implementations written from the papers and from PyTorch Geometric's documented behaviour (`tests/fixtures/*.py`). Nothing has been compared against PyTorch Geometric itself.
+- Differences from PyTorch Geometric that you should know about: `TAGConv` adds a self-loop to every node before normalizing (PyG's does not). `TopKPool` keeps the selected nodes in their original order (PyG orders them by score) and applies `multiplier` inside the score's nonlinearity. `EdgeConv` has a fixed two-layer MLP. `ChebConv` ignores self-loops, as PyG does.
+
+### Other pieces that arrived with 0.6.0
+
+| Piece | Status |
+|-------|--------|
+| `contrastiveLoss`, `tripletMarginLoss`, `infoNCELoss` | Values and gradients tested against finite differences. They work on `Variable`s and are not connected to the `Trainer` |
+| `freeze()`, `unfreeze()`, `freezeByName()` | Tested: a frozen layer keeps its exact weights during training |
+| `KarateClub` | The real network (34 members, 78 friendships), bundled. Edges and labels tested against the published data |
+| `CoraDataset`, `CiteseerDataset`, `PubMedDataset` | **Synthetic.** `load()` generates a random graph of similar size; it does not contain or download the real dataset, and the result says so (`info.synthetic === true`). A number measured on it is not a result on Cora, Citeseer or PubMed |
+| `LazyTensor`, `MemoryPool` | Basic behaviour tested (a few operations each) |
+| Graph generators, sampling, compression, heterogeneous / temporal / hyper graphs, transfer helpers, PyG weight loader | Experimental: exported, no tests. Known gaps: `StreamingInference` passes only node features to the model (not edges), so it cannot run graph layers; `FeatureExtractor` captures nothing; `loadFromONNX` is a heuristic byte scan, not an ONNX parser |
+
+None of the dataset loaders or other pieces uses the network.
 
 ---
 
@@ -208,6 +238,12 @@ npm run example
 ```
 
 Then open http://localhost:3333 in your browser.
+
+Three pages are served:
+
+- **`index.html`** (the front page): a plain-language page that shows the idea in pictures, on a small skill map with an example learner. Start here if you are not a developer.
+- **`demos.html`**: the technical demos.
+- **`features-explorer.html`**: one small demo per layer, graph type, generator, dataset and tool.
 
 ### Understanding the Demo
 
@@ -680,13 +716,23 @@ const response = await slm.generate(prompt);
 - [ ] Backward passes for the other activations, `Linear` and the Model Zoo models
 - [ ] MSE and NLL losses in the Trainer
 
-### Phase 4: Advanced Features (Current)
+### Phase 4: Advanced Features ✅
 - [x] GINConv layer
+- [x] EdgeConv layer (Dynamic Graph CNN), forward only
+- [x] ChebConv layer (Chebyshev spectral convolution), forward only
+- [x] TAGConv and GraphConv (relational GCN), forward only
+- [x] TopKPool (graph pooling), forward only
+- [x] GlobalPool (mean/max/sum/attention)
 - [x] Model Zoo (education-focused models)
 - [x] Model serialization/deserialization
-- [ ] More layer types (EdgeConv, ChebConv)
-- [ ] Heterogeneous graphs
+- [x] Datasets: KarateClub (real, bundled) and synthetic Cora-, Citeseer- and PubMed-sized generators
+
+### Phase 5: Future (Planned)
+- [ ] Backward passes for ChebConv, EdgeConv, TAGConv, GraphConv and TopKPool
+- [ ] Heterogeneous, temporal and hypergraph layers: tests and reference values (the code is exported as experimental)
+- [ ] The real Cora, Citeseer and PubMed datasets
 - [ ] ONNX model import
+- [ ] Pre-trained PyTorch Geometric weights
 
 ---
 
