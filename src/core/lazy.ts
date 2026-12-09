@@ -95,6 +95,15 @@ export interface LazyStats {
 }
 
 /**
+ * add(2), mul(2) and the other scalar forms store the number as a one-element tensor.
+ * Tensor's element-wise operations need equal shapes or a plain number, so hand the
+ * number back when the right-hand side is such a scalar and the left-hand side is not.
+ */
+function scalarOrTensor(left: Tensor, right: Tensor): Tensor | number {
+  return right.size === 1 && left.size !== 1 ? right.data[0]! : right;
+}
+
+/**
  * LazyTensor - A tensor with deferred computation
  *
  * Operations on LazyTensor build a computation graph instead of
@@ -415,16 +424,16 @@ export class LazyTensor {
     // Execute the operation
     switch (node.op) {
       case 'add':
-        node.materialized = inputs[0]!.add(inputs[1]!);
+        node.materialized = inputs[0]!.add(scalarOrTensor(inputs[0]!, inputs[1]!));
         break;
       case 'sub':
-        node.materialized = inputs[0]!.sub(inputs[1]!);
+        node.materialized = inputs[0]!.sub(scalarOrTensor(inputs[0]!, inputs[1]!));
         break;
       case 'mul':
-        node.materialized = inputs[0]!.mul(inputs[1]!);
+        node.materialized = inputs[0]!.mul(scalarOrTensor(inputs[0]!, inputs[1]!));
         break;
       case 'div':
-        node.materialized = inputs[0]!.div(inputs[1]!);
+        node.materialized = inputs[0]!.div(scalarOrTensor(inputs[0]!, inputs[1]!));
         break;
       case 'matmul':
         node.materialized = inputs[0]!.matmul(inputs[1]!);
