@@ -19,8 +19,7 @@
 
 import { Tensor } from '../core/tensor';
 import { GraphData } from '../core/graph';
-import { MessagePassing } from '../core/sparse';
-import { GPUSparse, GPUTensor, isGPUAvailable } from '../core/gpu-sparse';
+import { GPUTensor, isGPUAvailable } from '../core/gpu-sparse';
 import { Module } from '../nn/module';
 
 export interface ChebConvConfig {
@@ -28,7 +27,7 @@ export interface ChebConvConfig {
   outChannels: number;
   K?: number;                   // Order of Chebyshev polynomials (default: 3)
   bias?: boolean;               // Use bias (default: true)
-  normalization?: 'sym' | 'rw'; // Laplacian normalization (default: 'sym')
+  normalization?: 'sym' | 'rw'; // Laplacian normalization (default: 'sym'); self-loops are ignored
   lambdaMax?: number;           // Largest eigenvalue estimate (default: 2.0)
 }
 
@@ -81,25 +80,30 @@ export class ChebConv extends Module {
   }
 
   /**
-   * Compute node degrees from edge index
+   * Compute node degrees from the edge index, counted at the source node.
+   * Self-loops are left out: the graph Laplacian is defined without them
+   * (PyTorch Geometric removes them before building it).
    */
   private computeDegrees(edgeIndex: Uint32Array, numEdges: number, numNodes: number): Float32Array {
     const degrees = new Float32Array(numNodes);
-    const srcIndices = edgeIndex.slice(0, numEdges);
 
     for (let e = 0; e < numEdges; e++) {
-      const idx = srcIndices[e]!;
-      degrees[idx] = (degrees[idx] ?? 0) + 1;
+      const src = edgeIndex[e]!;
+      if (src === edgeIndex[numEdges + e]) continue;
+      degrees[src] = (degrees[src] ?? 0) + 1;
     }
 
     return degrees;
   }
 
   /**
-   * Apply scaled Laplacian: L̃ = 2L/λ_max - I
-   * For symmetric normalization: L = I - D^{-1/2} A D^{-1/2}
-   * So L̃ = 2(I - D^{-1/2} A D^{-1/2})/λ_max - I
-   *      = -2 D^{-1/2} A D^{-1/2}/λ_max + (2/λ_max - 1)I
+   * Apply the scaled Laplacian: L̃ = 2L/λ_max - I, self-loops ignored.
+   *
+   * 'sym': L = I - D^{-1/2} A D^{-1/2}, edge weight 1 / sqrt(deg(src) deg(tgt))
+   * 'rw':  L = I - D^{-1} A,            edge weight 1 / deg(src)
+   *
+   * Messages flow from source to target, as in PyTorch Geometric:
+   * (L̃x)_i = (2/λ_max - 1) x_i - (2/λ_max) Σ_{j→i} w_ji x_j
    */
   private applyScaledLaplacian(
     x: Tensor,
@@ -109,35 +113,36 @@ export class ChebConv extends Module {
     degrees: Float32Array
   ): Tensor {
     const inChannels = x.shape[1]!;
+    const sym = this.normalization === 'sym';
 
-    // Compute inverse sqrt degrees
-    const degInvSqrt = new Float32Array(numNodes);
+    // Per-node factor applied at the source: D^{-1/2} for 'sym', D^{-1} for 'rw'
+    const srcScale = new Float32Array(numNodes);
+    // Per-node factor applied at the target: D^{-1/2} for 'sym', 1 for 'rw'
+    const tgtScale = new Float32Array(numNodes);
     for (let i = 0; i < numNodes; i++) {
-      degInvSqrt[i] = degrees[i]! > 0 ? 1.0 / Math.sqrt(degrees[i]!) : 0;
-    }
-
-    const srcIndices = edgeIndex.slice(0, numEdges);
-    const tgtIndices = edgeIndex.slice(numEdges);
-
-    // Compute -2/λ_max * D^{-1/2} A D^{-1/2} x
-    // = -2/λ_max * D^{-1/2} * scatter(gather(D^{-1/2} x))
-
-    // First: scale x by D^{-1/2}
-    const scaledX = new Float32Array(numNodes * inChannels);
-    for (let i = 0; i < numNodes; i++) {
-      for (let f = 0; f < inChannels; f++) {
-        scaledX[i * inChannels + f] = (x.data[i * inChannels + f] ?? 0) * degInvSqrt[i]!;
+      const d = degrees[i]!;
+      if (sym) {
+        srcScale[i] = d > 0 ? 1.0 / Math.sqrt(d) : 0;
+        tgtScale[i] = srcScale[i]!;
+      } else {
+        srcScale[i] = d > 0 ? 1.0 / d : 0;
+        tgtScale[i] = 1;
       }
     }
-    const scaledXTensor = new Tensor(scaledX, [numNodes, inChannels]);
 
-    // Gather source features
-    const srcFeatures = MessagePassing.gather(scaledXTensor, srcIndices);
+    // Sum the scaled source features at each target, skipping self-loops
+    const aggregated = new Float32Array(numNodes * inChannels);
+    for (let e = 0; e < numEdges; e++) {
+      const src = edgeIndex[e]!;
+      const tgt = edgeIndex[numEdges + e]!;
+      if (src === tgt) continue;
+      const w = srcScale[src]!;
+      for (let f = 0; f < inChannels; f++) {
+        aggregated[tgt * inChannels + f] =
+          (aggregated[tgt * inChannels + f] ?? 0) + w * (x.data[src * inChannels + f] ?? 0);
+      }
+    }
 
-    // Scatter to target nodes (sum aggregation)
-    const aggregated = MessagePassing.scatterAdd(srcFeatures, tgtIndices, numNodes);
-
-    // Scale by D^{-1/2} and -2/λ_max, add (2/λ_max - 1)*x
     const result = new Float32Array(numNodes * inChannels);
     const scale = -2.0 / this.lambdaMax;
     const diagScale = 2.0 / this.lambdaMax - 1.0;
@@ -146,7 +151,7 @@ export class ChebConv extends Module {
       for (let f = 0; f < inChannels; f++) {
         const idx = i * inChannels + f;
         result[idx] =
-          scale * degInvSqrt[i]! * (aggregated.data[idx] ?? 0) +
+          scale * tgtScale[i]! * (aggregated[idx] ?? 0) +
           diagScale * (x.data[idx] ?? 0);
       }
     }
