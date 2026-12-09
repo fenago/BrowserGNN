@@ -111,9 +111,11 @@ export class GATConv extends Module {
       throw new Error(`GATConv: Expected ${this.inChannels} input channels, got ${x.shape[1]}`);
     }
 
-    // Add self-loops if needed
+    // Add the missing self-loops. GraphData.addSelfLoops() only adds a loop to nodes
+    // that do not have one, so this is correct when some nodes already have a self-loop
+    // (same result as PyTorch Geometric's add_remaining_self_loops).
     let processedGraph = input;
-    if (this.addSelfLoops && !input.hasSelfLoops()) {
+    if (this.addSelfLoops) {
       processedGraph = input.addSelfLoops();
     }
 
@@ -275,9 +277,11 @@ export class GATConv extends Module {
       throw new Error(`GATConv: Expected ${this.inChannels} input channels, got ${x.shape[1]}`);
     }
 
-    // Add self-loops if needed
+    // Add the missing self-loops. GraphData.addSelfLoops() only adds a loop to nodes
+    // that do not have one, so this is correct when some nodes already have a self-loop
+    // (same result as PyTorch Geometric's add_remaining_self_loops).
     let processedGraph = input;
-    if (this.addSelfLoops && !input.hasSelfLoops()) {
+    if (this.addSelfLoops) {
       processedGraph = input.addSelfLoops();
     }
 
