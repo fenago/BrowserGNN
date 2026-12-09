@@ -23,7 +23,7 @@ BrowserGNN aims to become the **"PyTorch Geometric for the browser"** - enabling
 
 ## Current Status: Phase 4 Complete ✅
 
-**Version:** 0.6.0
+**Version:** 0.7.0
 **Released:** December 2024
 
 ### What's Working Now
@@ -77,11 +77,9 @@ BrowserGNN aims to become the **"PyTorch Geometric for the browser"** - enabling
   - LearningPathRecommender for curriculum sequencing
   - ConceptPrerequisiteMapper for dependency analysis
 - ✅ **Model Serialization** - Save/load models to JSON or browser storage
-- ✅ **Dataset Loaders** - Citation network datasets:
-  - Cora (2,708 nodes, 7 classes)
-  - Citeseer (3,327 nodes, 6 classes)
-  - PubMed (19,717 nodes, 3 classes)
-  - KarateClub (34 nodes, 2 classes)
+- ✅ **Dataset Loaders**:
+  - KarateClub (34 nodes, 2 classes): the real network, bundled
+  - Cora-, Citeseer- and PubMed-sized **synthetic** generators (random graphs of similar size; the real datasets are not included)
 
 ---
 
@@ -235,8 +233,8 @@ Enable **training and fine-tuning** of GNN models directly in the browser, compl
 | GINConv | Graph Isomorphism Network (Xu et al. 2019) | ✅ Done |
 | EdgeConv | Dynamic Graph CNN (Wang et al. 2019) | ✅ Done |
 | ChebConv | Chebyshev spectral convolution (Defferrard et al. 2016) | ✅ Done |
-| GraphConv | Relational GCN | ⏳ Phase 5 |
-| TAGConv | Topology Adaptive GCN | ⏳ Phase 5 |
+| GraphConv | Relational GCN | ✅ Forward pass, tested by value (0.7.0) |
+| TAGConv | Topology Adaptive GCN | ✅ Forward pass, tested by value (0.7.0) |
 
 ### 4.2 Graph Operations
 
@@ -253,10 +251,10 @@ Enable **training and fine-tuning** of GNN models directly in the browser, compl
 
 | Dataset | Nodes | Classes | Status |
 |---------|-------|---------|--------|
-| Cora | 2,708 | 7 | ✅ Done |
-| Citeseer | 3,327 | 6 | ✅ Done |
-| PubMed | 19,717 | 3 | ✅ Done |
-| KarateClub | 34 | 2 | ✅ Done |
+| Cora | 2,708 | 7 | Synthetic generator only; real data planned |
+| Citeseer | 3,327 | 6 | Synthetic generator only; real data planned |
+| PubMed | 19,717 | 3 | Synthetic generator only; real data planned |
+| KarateClub | 34 | 2 | ✅ Real data, bundled |
 
 ### 4.4 Model Zoo
 

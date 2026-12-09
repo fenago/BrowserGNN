@@ -1,6 +1,6 @@
 {
   "name": "browser-gnn",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": "BrowserGNN by Dr. Lee - One of the First Comprehensive Graph Neural Network Libraries for the Browser",
   "author": "Dr. Lee",
   "license": "MIT",
@@ -21,6 +21,7 @@
   "files": [
     "dist",
     "README.md",
+    "CHANGELOG.md",
     "LICENSE"
   ],
   "scripts": {
@@ -57,9 +58,6 @@
     "url": "https://github.com/fenago/BrowserGNN/issues"
   },
   "homepage": "https://github.com/fenago/BrowserGNN",
-  "dependencies": {
-    "onnxruntime-web": "^1.17.0"
-  },
   "devDependencies": {
     "@types/node": "^20.10.0",
     "@webgpu/types": "^0.1.67",

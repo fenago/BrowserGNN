@@ -1,8 +1,10 @@
 # BrowserGNN API Reference
 
-## Version 0.6.0 by Dr. Lee
+## Version 0.7.0 by Dr. Lee
 
-The first comprehensive Graph Neural Network library for the browser. This document provides complete API documentation for all modules.
+One of the first comprehensive Graph Neural Network libraries for the browser.
+
+> **Read this first.** This reference was written alongside the 0.6.0 work and has not been checked line by line against the code. Several of the demo pages written at the same time called functions with argument names the library does not have. Where this document and the TypeScript definitions (`dist/index.d.ts`) disagree, the definitions are right. For what is tested and what is experimental, see the status table in the [README](../README.md#supported-layers). `CoraDataset`, `CiteseerDataset` and `PubMedDataset` generate synthetic graphs; they do not load the real datasets.
 
 ---
 

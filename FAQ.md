@@ -225,12 +225,13 @@ model.eval();
 
 ### Does BrowserGNN use WebGPU?
 
-**Yes!** Full WebGPU compute shader implementation is complete (Phase 2). Currently:
+**For inference, optionally.** The library contains WebGPU compute shaders and the layers have a `forwardAsync()` that uses them when WebGPU is available. Currently:
 
-- ✅ Detection of WebGPU availability
-- ✅ WebGPU compute shaders for GPU-accelerated inference
-- ✅ WASM-optimized fallback for browsers without WebGPU
-- ✅ Automatic backend selection
+- ✅ Detection of WebGPU availability and automatic backend selection
+- ✅ WebGPU compute shaders for inference (`forwardAsync`)
+- ✅ A JavaScript fallback for browsers without WebGPU. It is named `wasm`, but it is loop-unrolled JavaScript: no WebAssembly module is loaded yet
+- Training always runs on the JavaScript path
+- The value tests cover the JavaScript path only; the WebGPU path is not covered by them
 
 Check your backend:
 ```typescript
