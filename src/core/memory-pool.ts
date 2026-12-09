@@ -501,6 +501,11 @@ export class MemoryPool {
 
       this.scheduleAutoRelease();
     }, this.config.autoReleaseMs);
+
+    // In Node.js a pending timer keeps the process alive: without this, a script that
+    // had used a pool never exited. Browsers return a number, which has no unref().
+    const timer = this.autoReleaseTimer as unknown as { unref?: () => void };
+    if (typeof timer.unref === 'function') timer.unref();
   }
 
   /**
