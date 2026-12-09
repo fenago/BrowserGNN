@@ -24,4 +24,10 @@ export {
   CosineAnnealingLR,
   type ParamGroup,
 } from './optim';
-export { Trainer, type TrainerConfig, type TrainingMetrics } from './trainer';
+export {
+  Trainer,
+  GNNModel,
+  type TrainerConfig,
+  type TrainingMetrics,
+  type TrainableLayer,
+} from './trainer';

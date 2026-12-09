@@ -13,12 +13,48 @@ import { Module } from './module';
  * ReLU activation: max(0, x)
  */
 export class ReLU extends Module {
+  // Input of the last forward pass, kept for backward()
+  private _lastInput: Tensor | null = null;
+
+  forward(input: GraphData): GraphData;
+  forward(input: Tensor): Tensor;
+  forward(input: Tensor | GraphData): Tensor | GraphData;
   forward(input: Tensor | GraphData): Tensor | GraphData {
     if (input instanceof GraphData) {
+      this._lastInput = input.x;
       const newX = input.x.relu();
       return input.withFeatures(newX);
     }
+    this._lastInput = input;
     return input.relu();
+  }
+
+  /**
+   * ReLU has no parameters; present so it can sit between layers in a trained model.
+   */
+  getTrainableVariables(): [] {
+    return [];
+  }
+
+  /**
+   * Backward pass for the most recent forward() call: the gradient passes where the
+   * input was positive and is zero elsewhere (including exactly at zero).
+   */
+  backward(gradOutput: Tensor): Tensor {
+    const input = this._lastInput;
+    if (!input) {
+      throw new Error('ReLU.backward: call forward() before backward()');
+    }
+    if (gradOutput.size !== input.size) {
+      throw new Error(
+        `ReLU.backward: expected gradient with ${input.size} values, got ${gradOutput.size}`
+      );
+    }
+    const out = new Float32Array(gradOutput.size);
+    for (let i = 0; i < out.length; i++) {
+      out[i] = input.data[i]! > 0 ? gradOutput.data[i]! : 0;
+    }
+    return new Tensor(out, gradOutput.shape);
   }
 }
 

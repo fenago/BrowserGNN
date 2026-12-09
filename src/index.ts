@@ -122,8 +122,10 @@ export {
   type ParamGroup,
   // Trainer
   Trainer,
+  GNNModel,
   type TrainerConfig,
   type TrainingMetrics,
+  type TrainableLayer,
 } from './autograd';
 
 // Utilities

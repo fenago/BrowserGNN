@@ -43,11 +43,27 @@ export interface TrainerConfig {
 }
 
 /**
- * Trainable GNN Layer interface
+ * A layer that can be placed in a GNNModel.
+ *
+ * Any layer with a synchronous `forward(GraphData): GraphData` can be added and used
+ * for inference. To be trained, a layer must also implement:
+ *  - `backward(gradOutput)`: given dLoss/dOutput for the most recent forward pass,
+ *    add each parameter's gradient to its Variable (`accumulateGrad`) and return
+ *    dLoss/dInput, and
+ *  - `getTrainableVariables()` if it has parameters: the same Variable objects on
+ *    every call, sharing memory with the weights used by forward().
+ *
+ * GCNConv and ReLU implement both. GATConv, SAGEConv and GINConv do not have a
+ * backward pass yet; training a model that contains one throws an error.
  */
 export interface TrainableLayer {
   forward(input: GraphData): GraphData;
-  getTrainableVariables(): Variable[];
+  getTrainableVariables?(): Variable[];
+  backward?(gradOutput: Tensor): Tensor;
+}
+
+function layerName(layer: TrainableLayer): string {
+  return (layer as object).constructor?.name || 'layer';
 }
 
 /**
@@ -64,7 +80,9 @@ export class GNNModel {
    */
   addLayer(layer: TrainableLayer): this {
     this.layers.push(layer);
-    this._variables.push(...layer.getTrainableVariables());
+    if (typeof layer.getTrainableVariables === 'function') {
+      this._variables.push(...layer.getTrainableVariables());
+    }
     return this;
   }
 
@@ -77,6 +95,42 @@ export class GNNModel {
       output = layer.forward(output);
     }
     return output;
+  }
+
+  /**
+   * Backward pass through all layers, last to first.
+   *
+   * Must follow a forward() call on the same input. Adds every parameter's gradient
+   * to its Variable (gradients accumulate: zero them first) and returns the gradient
+   * with respect to the model's input features.
+   *
+   * @param gradOutput dLoss/dOutput, same shape as the model output features
+   * @returns dLoss/dInput features
+   */
+  backward(gradOutput: Tensor): Tensor {
+    this.assertTrainable();
+    let grad = gradOutput;
+    for (let i = this.layers.length - 1; i >= 0; i--) {
+      grad = this.layers[i]!.backward!(grad);
+    }
+    return grad;
+  }
+
+  /**
+   * Throw a descriptive error if this model cannot be trained.
+   */
+  assertTrainable(): void {
+    for (const layer of this.layers) {
+      if (typeof layer.backward !== 'function') {
+        throw new Error(
+          `${layerName(layer)} has no backward pass, so a model that contains it cannot be trained ` +
+            `(its weights would never change). Layers with a backward pass: GCNConv, ReLU.`
+        );
+      }
+    }
+    if (this._variables.length === 0) {
+      throw new Error('GNNModel has no trainable variables: add at least one trainable layer (GCNConv).');
+    }
   }
 
   /**
@@ -163,7 +217,12 @@ export class Trainer {
     this.bestLoss = Infinity;
     this.patienceCounter = 0;
 
-    const variables = model.getVariables();
+    try {
+      this._assertCanTrain(model);
+    } catch (error) {
+      this._isTraining = false;
+      throw error;
+    }
 
     for (let epoch = 0; epoch < this.config.maxEpochs; epoch++) {
       if (this._stopRequested) {
@@ -173,34 +232,13 @@ export class Trainer {
 
       const startTime = performance.now();
 
-      // Zero gradients
-      this.config.optimizer.zeroGrad();
-
-      // Forward pass
-      const output = model.forward(graph);
-      const outputVar = new Variable(output.x, { requiresGrad: true });
-
-      // Compute loss on training nodes
-      const trainIndices = trainMask
-        .map((m, i) => (m ? i : -1))
-        .filter(i => i >= 0);
-
-      const trainLogits = this._gatherRows(outputVar, trainIndices);
-      const trainLabels = trainIndices.map(i => labels[i]!);
-
-      const loss = crossEntropyLoss(trainLogits, trainLabels);
-
-      // Backward pass - manually compute gradients through the model
-      loss.backward();
-
-      // Copy gradients to model variables
-      this._copyGradients(outputVar, variables, graph, trainMask);
+      // Zero gradients, forward, masked loss, backward through every layer
+      const { output, loss: lossValue } = this._forwardBackward(model, graph, labels, trainMask);
 
       // Optimizer step
       this.config.optimizer.stepOptimizer();
 
       // Compute metrics
-      const lossValue = loss.data.data[0]!;
       const accuracy = this._computeAccuracy(output.x, labels, trainMask);
 
       let valLoss: number | undefined;
@@ -274,34 +312,14 @@ export class Trainer {
     labels: Uint32Array | number[],
     trainMask: boolean[]
   ): { loss: number; accuracy: number } {
-    // Zero gradients
-    this.config.optimizer.zeroGrad();
+    this._assertCanTrain(model);
 
-    // Forward pass
-    const output = model.forward(graph);
-    const outputVar = new Variable(output.x, { requiresGrad: true });
-
-    // Compute loss on training nodes
-    const trainIndices = trainMask
-      .map((m, i) => (m ? i : -1))
-      .filter(i => i >= 0);
-
-    const trainLogits = this._gatherRows(outputVar, trainIndices);
-    const trainLabels = trainIndices.map(i => labels[i]!);
-
-    const loss = crossEntropyLoss(trainLogits, trainLabels);
-
-    // Backward pass
-    loss.backward();
-
-    // Copy gradients to model variables
-    const variables = model.getVariables();
-    this._copyGradients(outputVar, variables, graph, trainMask);
+    // Zero gradients, forward, masked loss, backward through every layer
+    const { output, loss: lossValue } = this._forwardBackward(model, graph, labels, trainMask);
 
     // Optimizer step
     this.config.optimizer.stepOptimizer();
 
-    const lossValue = loss.data.data[0]!;
     const accuracy = this._computeAccuracy(output.x, labels, trainMask);
 
     return { loss: lossValue, accuracy };
@@ -316,6 +334,8 @@ export class Trainer {
     labels: Uint32Array | number[],
     mask: boolean[]
   ): { loss: number; accuracy: number } {
+    this._assertLossSupported();
+
     // Forward pass (no gradients)
     const output = model.forward(graph);
 
@@ -337,7 +357,9 @@ export class Trainer {
   }
 
   /**
-   * Helper: Gather rows from a variable
+   * Helper: Gather rows from a variable.
+   * The result stays connected to `variable`: on backward, each gathered row's
+   * gradient is written back to its source row and every other row gets zero.
    */
   private _gatherRows(variable: Variable, indices: number[]): Variable {
     const numFeatures = variable.shape[1]!;
@@ -352,6 +374,22 @@ export class Trainer {
 
     return new Variable(new Tensor(gathered, [indices.length, numFeatures]), {
       requiresGrad: variable.requiresGrad,
+      gradNode: variable.requiresGrad
+        ? {
+            inputs: [variable],
+            backward: (grad: Tensor) => {
+              const full = new Float32Array(variable.size);
+              for (let i = 0; i < indices.length; i++) {
+                const srcIdx = indices[i]!;
+                for (let f = 0; f < numFeatures; f++) {
+                  full[srcIdx * numFeatures + f]! += grad.data[i * numFeatures + f]!;
+                }
+              }
+              return [new Tensor(full, variable.shape)];
+            },
+            name: 'gather_rows',
+          }
+        : null,
     });
   }
 
@@ -399,30 +437,78 @@ export class Trainer {
   }
 
   /**
-   * Helper: Copy gradients from output back to model variables
-   * This is a simplified gradient propagation for the GNN layers
+   * Helper: one forward and backward pass.
+   *
+   * Zeroes the gradients, runs the model, computes the cross-entropy loss on the
+   * masked nodes, and backpropagates: first through the loss to get dLoss/dOutput
+   * (zero on unmasked nodes), then through every layer via model.backward(), which
+   * leaves dLoss/dParameter in each Variable's `grad`. Does not step the optimizer.
    */
-  private _copyGradients(
-    _outputVar: Variable,
-    variables: Variable[],
-    _graph: GraphData,
-    _trainMask: boolean[]
-  ): void {
-    // For simplicity, we estimate gradients numerically for each variable
-    // In a full implementation, this would use proper backpropagation
-    // through the GNN layers
+  private _forwardBackward(
+    model: GNNModel,
+    graph: GraphData,
+    labels: Uint32Array | number[],
+    trainMask: boolean[]
+  ): { output: GraphData; loss: number } {
+    // Zero the optimizer's gradients and the model's (they are the same Variables
+    // when the Trainer is set up correctly; _assertCanTrain checks that).
+    this.config.optimizer.zeroGrad();
+    for (const v of model.getVariables()) {
+      v.zeroGrad();
+    }
 
-    // For now, we'll use the chain rule approximation
-    // The gradients are accumulated in the Variable.grad field
-    // through the autograd backward pass
+    // Forward pass
+    const output = model.forward(graph);
+    const outputVar = new Variable(output.x, { requiresGrad: true });
 
-    // This is a placeholder - actual implementation would require
-    // differentiable GNN layers that work with Variables
-    for (const v of variables) {
-      if (v.grad === null && v.requiresGrad) {
-        // Initialize gradient if not set
-        v.grad = Tensor.zeros(v.shape);
+    // Loss on training nodes
+    const trainIndices = trainMask
+      .map((m, i) => (m ? i : -1))
+      .filter(i => i >= 0);
+    if (trainIndices.length === 0) {
+      throw new Error('Trainer: trainMask selects no nodes, so there is nothing to learn from');
+    }
+
+    const trainLogits = this._gatherRows(outputVar, trainIndices);
+    const trainLabels = trainIndices.map(i => labels[i]!);
+    const loss = crossEntropyLoss(trainLogits, trainLabels);
+
+    // Backward through the loss: fills outputVar.grad with dLoss/dOutput
+    loss.backward();
+
+    // Backward through the layers: fills each model Variable's grad
+    model.backward(outputVar.grad!);
+
+    return { output, loss: loss.data.data[0]! };
+  }
+
+  /**
+   * Helper: refuse to train when nothing would be learned.
+   */
+  private _assertCanTrain(model: GNNModel): void {
+    this._assertLossSupported();
+    model.assertTrainable();
+
+    const optimized = new Set(this.config.optimizer.getParams());
+    for (const v of model.getVariables()) {
+      if (!optimized.has(v)) {
+        throw new Error(
+          'Trainer: the optimizer does not hold all of the model\'s variables, so some weights would ' +
+            'never be updated. Create the optimizer from model.getVariables() after adding every layer.'
+        );
       }
+    }
+  }
+
+  /**
+   * Helper: only cross-entropy is implemented. Other values used to be silently
+   * treated as cross-entropy.
+   */
+  private _assertLossSupported(): void {
+    if (this.config.lossFunction !== 'cross_entropy') {
+      throw new Error(
+        `Trainer: lossFunction '${this.config.lossFunction}' is not implemented; use 'cross_entropy'.`
+      );
     }
   }
 }

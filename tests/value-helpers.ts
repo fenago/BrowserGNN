@@ -88,3 +88,22 @@ export function lcg(seed: number): () => number {
     return s / 2147483648;
   };
 }
+
+/**
+ * Deterministic parameter init for tests: Glorot-uniform weights from the given
+ * generator, zero for 1-D parameters (biases). Layers draw from Math.random() by
+ * default, so tests that train must overwrite the weights to be reproducible.
+ */
+export function seedParameters(layers: Module[], rnd: () => number): void {
+  for (const layer of layers) {
+    for (const p of layer.parameters()) {
+      const t = p.tensor;
+      if (t.shape.length === 2) {
+        const limit = Math.sqrt(6 / (t.shape[0]! + t.shape[1]!));
+        for (let i = 0; i < t.size; i++) t.data[i] = (rnd() * 2 - 1) * limit;
+      } else {
+        t.data.fill(0);
+      }
+    }
+  }
+}
