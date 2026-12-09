@@ -11,15 +11,24 @@
  * - Citeseer: 3327 nodes, 4732 edges, 6 classes, 3703 features
  * - PubMed: 19717 nodes, 44338 edges, 3 classes, 500 features
  *
- * This module provides:
- * 1. Synthetic versions for quick testing (similar statistics)
- * 2. Fetch functions for loading real datasets from URLs
+ * IMPORTANT: this module does NOT contain or download the real datasets.
+ * `load()` and `generateSynthetic()` build a RANDOM graph of a similar size: random
+ * class labels, random bag-of-words-style features that do not depend on the label,
+ * and edges that favour nodes of the same class. The result is marked with
+ * `info.synthetic === true` and a name ending in `_synthetic`. It is useful for demos
+ * and for exercising code offline. A number measured on it is not a result "on Cora",
+ * "on Citeseer" or "on PubMed" and must not be reported as one.
+ *
+ * `info()` and `getInfo()` return the published statistics of the real datasets.
+ * Nothing here uses the network.
  */
 
 import { GraphData } from '../core/graph';
 
 export interface DatasetInfo {
   name: string;
+  /** True when the data was generated, not loaded from the real dataset. */
+  synthetic: boolean;
   numNodes: number;
   numEdges: number;
   numFeatures: number;
@@ -90,8 +99,11 @@ export class Planetoid {
   }
 
   /**
-   * Generate a synthetic dataset with similar statistics
-   * Useful for testing and development without downloading data
+   * Generate a synthetic, random dataset of a similar size. This is not the real
+   * dataset (see the note at the top of this file). No network access.
+   *
+   * @param scale Fraction of the real node and edge counts (at least 100 nodes, 200 edges)
+   * @param seed  Fixed seed for a reproducible graph; without it Math.random is used
    */
   generateSynthetic(
     scale: number = 1.0,
@@ -213,6 +225,7 @@ export class Planetoid {
       labels,
       info: {
         name: `${this.datasetName}_synthetic`,
+        synthetic: true,
         numNodes,
         numEdges: srcEdges.length,
         numFeatures,
@@ -269,7 +282,8 @@ export class CoraDataset extends Planetoid {
   }
 
   /**
-   * Load synthetic Cora-like dataset for testing
+   * Generate a synthetic Cora-sized random graph (NOT the real Cora data;
+   * `info.synthetic` is true). Works offline.
    */
   static load(scale: number = 1.0, seed?: number): CitationNetworkData {
     const dataset = new CoraDataset();
@@ -277,7 +291,7 @@ export class CoraDataset extends Planetoid {
   }
 
   /**
-   * Get Cora dataset info
+   * Published statistics of the real Cora dataset
    */
   static info(): { numNodes: number; numEdges: number; numFeatures: number; numClasses: number } {
     return {
@@ -304,7 +318,8 @@ export class CiteseerDataset extends Planetoid {
   }
 
   /**
-   * Load synthetic Citeseer-like dataset for testing
+   * Generate a synthetic Citeseer-sized random graph (NOT the real Citeseer data;
+   * `info.synthetic` is true). Works offline.
    */
   static load(scale: number = 1.0, seed?: number): CitationNetworkData {
     const dataset = new CiteseerDataset();
@@ -312,7 +327,7 @@ export class CiteseerDataset extends Planetoid {
   }
 
   /**
-   * Get Citeseer dataset info
+   * Published statistics of the real Citeseer dataset
    */
   static info(): { numNodes: number; numEdges: number; numFeatures: number; numClasses: number } {
     return {
@@ -339,7 +354,8 @@ export class PubMedDataset extends Planetoid {
   }
 
   /**
-   * Load synthetic PubMed-like dataset for testing
+   * Generate a synthetic PubMed-sized random graph (NOT the real PubMed data;
+   * `info.synthetic` is true). Works offline.
    */
   static load(scale: number = 1.0, seed?: number): CitationNetworkData {
     const dataset = new PubMedDataset();
@@ -347,7 +363,7 @@ export class PubMedDataset extends Planetoid {
   }
 
   /**
-   * Get PubMed dataset info
+   * Published statistics of the real PubMed dataset
    */
   static info(): { numNodes: number; numEdges: number; numFeatures: number; numClasses: number } {
     return {

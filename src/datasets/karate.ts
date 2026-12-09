@@ -9,7 +9,7 @@
  * Dataset:
  * - 34 members (nodes)
  * - 78 edges (bidirectional friendships)
- * - 2 classes (factions after club split)
+ * - 2 classes (the club each member joined after the split, 17 and 17)
  * - Famous benchmark for community detection
  */
 
@@ -36,13 +36,22 @@ export class KarateClub {
   /**
    * Load the Karate Club dataset
    *
-   * @param numFeatures Number of random features per node (default: 34)
+   * The network itself (34 members, 78 friendships, the club each joined) is the real,
+   * published data and is bundled: no network access.
+   *
+   * @param numFeatures Number of features per node (default: 34, one-hot identity
+   *   features that carry no label information). With any other value the features are
+   *   random numbers GENERATED FROM THE LABELS: a model can read the label straight
+   *   from them, so accuracy measured with such features says nothing about the model.
+   *   Use them for demos only.
    * @returns KarateClubData with graph, labels, and metadata
    */
   static load(numFeatures: number = 34): KarateClubData {
-    // Node labels (0 = Mr. Hi's faction, 1 = John A.'s faction)
+    // Node labels: the club each member joined after the split
+    // (0 = Mr. Hi's, 1 = John A.'s), 17 members each. Member 8 supported John A. but
+    // joined Mr. Hi's club; the standard labels (NetworkX "club") record the club joined.
     const labels = new Uint32Array([
-      0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
+      0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 1, 0, 0, 1, 0, 1, 0, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1,
     ]);
 
     // Edge list (0-indexed)

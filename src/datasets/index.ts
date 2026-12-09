@@ -2,9 +2,11 @@
  * BrowserGNN by Dr. Lee
  * Dataset Loaders
  *
- * Provides loaders for common GNN benchmark datasets.
- * Includes both synthetic versions for quick testing and
- * fetch functions for loading real datasets.
+ * - KarateClub: the real Zachary network, bundled.
+ * - CoraDataset, CiteseerDataset, PubMedDataset: synthetic random graphs of a similar
+ *   size, generated on the device. They are not the real citation networks.
+ *
+ * Nothing here uses the network.
  */
 
 export { Planetoid, CoraDataset, CiteseerDataset, PubMedDataset } from './planetoid';
