@@ -271,3 +271,57 @@ Spread across seeds (standard deviation of the per-seed value, 20 answers), for 
 Measured while 14 workers shared the machine, so these are upper estimates.
 
 Leak guard: 0 test learners shared with a class across 450 units (the run throws if this is not zero).
+
+## Real data: Junyi Academy (evaluation only, non-commercial terms)
+
+Generated from `real-runs.jsonl` (30 folds of 200 class learners and 30 test learners; 200 exercises, 191 prerequisite links among them; frozen settings 5366b52dace390b9, no tuning on this data). Task: from a learner's first N answers, predict the first later answer on each exercise not yet answered. See REAL_DATA_PLAN.md for what differs from the simulation.
+
+Chosen on folds 1 to 10: graph model **dirsage-real**, method without links **irt**. Scored on folds 11 to 30, at 20 answers:
+
+| Comparison | Accuracy (points) | AUC |
+|---|---|---|
+| dirsage-real minus irt (criterion 1 direction) | -0.1 [-0.6, 0.5] | -0.015 [-0.025, -0.006] |
+| dirsage-rewired minus irt | +0.2 [-0.5, 0.9] | -0.008 [-0.018, 0.001] |
+| dirsage-real minus dirsage-none (same network, links removed) | +0.4 [-0.1, 0.8] | -0.010 [-0.017, -0.002] |
+
+Direction of criterion 1 on real data: **does not hold**; size against the 5-point and 0.03 bars: accuracy below, AUC below. Criterion 4 (placement) cannot be tested on a fixed log.
+
+### Every method on all 30 folds, unanswered exercises: accuracy / AUC / calibration error at 20 answers, and accuracy at 10 / 20 / 40 / 80
+
+| Method | Accuracy | AUC | ECE | Accuracy by answers | AUC by answers |
+|---|---|---|---|---|---|
+| bayes | 0.744 | 0.568 | 0.120 | 0.735 0.744 0.745 0.745 | 0.558 0.568 0.585 0.587 |
+| class | 0.761 | 0.737 | 0.100 | 0.762 0.761 0.760 0.759 | 0.739 0.737 0.731 0.723 |
+| irt | 0.765 | 0.741 | 0.089 | 0.759 0.765 0.767 0.764 | 0.731 0.741 0.747 0.747 |
+| smooth | 0.744 | 0.586 | 0.130 | 0.735 0.744 0.744 0.745 | 0.572 0.586 0.606 0.607 |
+| gcn-real | 0.761 | 0.709 | 0.057 | 0.762 0.761 0.764 0.765 | 0.707 0.709 0.717 0.709 |
+| gcn-none | 0.766 | 0.739 | 0.056 | 0.763 0.766 0.765 0.764 | 0.735 0.739 0.745 0.743 |
+| gcn-rewired | 0.752 | 0.662 | 0.055 | 0.754 0.752 0.751 0.752 | 0.655 0.662 0.669 0.667 |
+| gat-real | 0.763 | 0.718 | 0.058 | 0.760 0.763 0.765 0.765 | 0.711 0.718 0.725 0.718 |
+| gat-none | 0.766 | 0.741 | 0.054 | 0.765 0.766 0.768 0.764 | 0.736 0.741 0.745 0.743 |
+| gat-rewired | 0.752 | 0.679 | 0.061 | 0.752 0.752 0.753 0.750 | 0.673 0.679 0.684 0.678 |
+| sage-real | 0.767 | 0.732 | 0.059 | 0.766 0.767 0.765 0.764 | 0.725 0.732 0.740 0.738 |
+| sage-none | 0.765 | 0.739 | 0.053 | 0.764 0.765 0.765 0.764 | 0.735 0.739 0.744 0.743 |
+| sage-rewired | 0.768 | 0.734 | 0.058 | 0.767 0.768 0.767 0.764 | 0.727 0.734 0.741 0.741 |
+| gin-real | 0.762 | 0.704 | 0.059 | 0.761 0.762 0.762 0.761 | 0.695 0.704 0.708 0.703 |
+| gin-none | 0.766 | 0.726 | 0.071 | 0.765 0.766 0.766 0.765 | 0.714 0.726 0.736 0.738 |
+| gin-rewired | 0.753 | 0.634 | 0.063 | 0.754 0.753 0.752 0.750 | 0.634 0.634 0.643 0.641 |
+| dirsage-real | 0.767 | 0.727 | 0.067 | 0.766 0.767 0.768 0.763 | 0.722 0.727 0.735 0.734 |
+| dirsage-none | 0.762 | 0.735 | 0.060 | 0.762 0.762 0.766 0.765 | 0.730 0.735 0.743 0.743 |
+| dirsage-rewired | 0.765 | 0.731 | 0.060 | 0.764 0.765 0.764 0.764 | 0.726 0.731 0.735 0.733 |
+| dirgat-real | 0.764 | 0.718 | 0.060 | 0.762 0.764 0.768 0.763 | 0.713 0.718 0.722 0.717 |
+| dirgat-none | 0.766 | 0.737 | 0.059 | 0.761 0.766 0.766 0.765 | 0.730 0.737 0.742 0.742 |
+| dirgat-rewired | 0.756 | 0.698 | 0.068 | 0.755 0.756 0.758 0.755 | 0.694 0.698 0.704 0.697 |
+
+### Real links against no links and against rewired links, same architecture, all 30 folds, 20 answers
+
+| Architecture | Real minus none, accuracy (points) | AUC | Real minus rewired, accuracy (points) | AUC |
+|---|---|---|---|---|
+| gcn | -0.5 [-0.9, -0.0] | -0.030 [-0.036, -0.024] | +0.9 [0.5, 1.4] | +0.047 [0.038, 0.056] |
+| gat | -0.3 [-0.8, 0.2] | -0.022 [-0.029, -0.016] | +1.1 [0.7, 1.5] | +0.039 [0.028, 0.050] |
+| sage | +0.2 [-0.1, 0.5] | -0.007 [-0.013, -0.002] | -0.1 [-0.5, 0.3] | -0.002 [-0.007, 0.003] |
+| gin | -0.4 [-0.9, 0.1] | -0.021 [-0.032, -0.010] | +1.0 [0.5, 1.4] | +0.070 [0.054, 0.086] |
+| dirsage | +0.5 [0.1, 0.9] | -0.008 [-0.014, -0.003] | +0.2 [-0.3, 0.7] | -0.004 [-0.010, 0.002] |
+| dirgat | -0.2 [-0.7, 0.2] | -0.018 [-0.026, -0.011] | +0.7 [0.3, 1.2] | +0.020 [0.012, 0.029] |
+
+Share of scored answers that are correct at 20 answers: 0.747. Scored predictions per fold at 20 answers: 603.
