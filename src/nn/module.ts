@@ -32,9 +32,13 @@ export abstract class Module {
 
   /**
    * Forward pass - must be implemented by subclasses
-   * Signature is flexible to support different layer types (standard, hetero, etc.)
+   * The signature is loose because layers differ: most take a Tensor or GraphData, the
+   * heterogeneous, temporal and hypergraph layers take other arguments. The return type
+   * is `any`, not `unknown`, so that code written against 0.6.0, where this was
+   * `Tensor | GraphData | Promise<Tensor | GraphData>`, still compiles.
    */
-  abstract forward(...args: unknown[]): unknown;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  abstract forward(...args: any[]): any;
 
   /**
    * Register a parameter
